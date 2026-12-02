@@ -302,23 +302,48 @@ func TestForwardToChosenChat(t *testing.T) {
 	a.selectMsg(t, 6)
 	a.key("f")
 	m := a.m()
-	if !m.searching || m.fwd == nil || !strings.Contains(m.barText(), "Chuyển tiếp") {
-		t.Fatal("f should start choosing a chat")
+	if m.fw == nil || m.searching || !strings.Contains(ansi.Strip(m.View()), "Chuyển tiếp tới") {
+		t.Fatal("f should open the forward popup")
 	}
-	a.send(tea.KeyMsg{Type: tea.KeyDown}) // second chat in the list = Lan
+	n := a.rec.count()
+	a.send(tea.KeyMsg{Type: tea.KeyDown}) // second chat = Lan
+	a.run(a.send(tea.KeyMsg{Type: tea.KeyEnter}))
+	if m = a.m(); a.rec.count() != n || m.fw == nil || m.fw.to.key != "u3" || !strings.Contains(ansi.Strip(m.View()), "Gửi tới Lan") {
+		t.Fatal("the first Enter only marks the chat")
+	}
+	frameOK(t, *m)
+	for _, sz := range []tea.WindowSizeMsg{{Width: 50, Height: 12}, {Width: 30, Height: 8}, {Width: 120, Height: 30}} {
+		a.send(sz)
+		frameOK(t, *a.m()) // the popup fits small windows too
+	}
+	a.send(tea.KeyMsg{Type: tea.KeyUp}) // Enter on another chat moves the mark, still sends nothing
+	a.run(a.send(tea.KeyMsg{Type: tea.KeyEnter}))
+	if m = a.m(); a.rec.count() != n || m.fw.to.key != "u1" {
+		t.Fatal("Enter on another chat moves the mark")
+	}
+	a.send(tea.KeyMsg{Type: tea.KeyDown})
+	a.run(a.send(tea.KeyMsg{Type: tea.KeyEnter}))
 	a.run(a.send(tea.KeyMsg{Type: tea.KeyEnter}))
 	req, ok := a.rec.last(t).(*tg.MessagesForwardMessagesRequest)
 	if !ok || len(req.ID) != 1 || req.ID[0] != 6 || req.ToPeer.(*tg.InputPeerUser).UserID != 3 || req.FromPeer.(*tg.InputPeerUser).UserID != 1 {
 		t.Fatalf("wrong request: %+v", a.rec.last(t))
 	}
-	if m = a.m(); m.cur != "u1" || m.fwd != nil || m.barText() != "" {
+	if m = a.m(); m.cur != "u1" || m.fw != nil || !m.in.Focused() {
 		t.Fatalf("forwarding must not change chat: cur=%q", m.cur)
 	}
 
 	a.send(tea.KeyMsg{Type: tea.KeyCtrlB})
 	a.key("f")
+	for _, r := range "lan" { // the search narrows the list
+		a.key(string(r))
+	}
+	a.run(a.send(tea.KeyMsg{Type: tea.KeyEnter}))
+	if m = a.m(); m.fw == nil || m.fw.to.key != "u3" {
+		t.Fatal("searching then Enter marks the match")
+	}
+	n = a.rec.count()
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
-	if m = a.m(); m.fwd != nil || m.barText() != "" {
+	if m = a.m(); m.fw != nil || a.rec.count() != n || !m.in.Focused() {
 		t.Fatal("esc should cancel forwarding")
 	}
 }
@@ -733,6 +758,19 @@ func TestSendFilesWithCaption(t *testing.T) {
 	}
 	if r, ok := req.ReplyTo.(*tg.InputReplyToMessage); !ok || r.ReplyToMsgID != 7 {
 		t.Fatalf("reply target lost: %+v", req.ReplyTo)
+	}
+	if err := sendFiles(context.Background(), api, &tg.InputPeerUser{UserID: 1}, docs, "xem **gấp** nhé `a `", 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	req = rec.last(t).(*tg.MessagesSendMediaRequest)
+	if req.Message != "xem gấp nhé a " || len(req.Entities) != 2 {
+		t.Fatalf("the caption's markdown becomes entities: %q %+v", req.Message, req.Entities)
+	}
+	if b, ok := req.Entities[0].(*tg.MessageEntityBold); !ok || b.Offset != 4 || b.Length != 3 {
+		t.Fatalf("bold over gấp: %+v", req.Entities[0])
+	}
+	if c, ok := req.Entities[1].(*tg.MessageEntityCode); !ok || c.Offset != 12 || c.Length != 2 {
+		t.Fatalf("code keeps its trailing space: %+v", req.Entities[1])
 	}
 	if err := sendFiles(context.Background(), api, &tg.InputPeerUser{UserID: 1}, photos, "hai ảnh", 0, nil); err != nil {
 		t.Fatal(err)

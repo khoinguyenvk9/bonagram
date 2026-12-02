@@ -148,7 +148,7 @@ Bản thân app không cần gì thêm; các công cụ sau bật những phần
 
 | Để làm gì | Debian / Ubuntu | Fedora | Arch |
 |---|---|---|---|
-| Chép (X11 / Wayland) | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` |
+| Chép, dán ảnh (X11 / Wayland) | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` |
 | Mở link và tệp | `xdg-utils` | `xdg-utils` | `xdg-utils` |
 | Hộp chọn tệp (`Ctrl+O`, nút kẹp giấy) | `zenity` (KDE: `kdialog`) | `zenity` | `zenity` |
 | Phát video trong terminal | `mpv` | `mpv` | `mpv` |
@@ -246,8 +246,8 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
   `*` và `_` đơn lẻ không phải ký hiệu, nên `snake_case` và `2*3` an toàn; đặt `\` trước ký hiệu để gõ nguyên văn. Khi sửa tin (`E`), định dạng được đổi lại thành ký hiệu nên không bị mất.
 - **Sửa gõ nhanh:** `Ctrl+Z` hoàn tác, `Ctrl+W` xoá một từ, `Ctrl+U` xoá tới đầu dòng, `Home` `End` (hoặc `Ctrl+A` `Ctrl+E`) về đầu, cuối dòng, `⌥←` `⌥→` nhảy từng từ, click để đặt con trỏ.
 - **Gửi ảnh và tệp** (một hoặc nhiều, kèm chú thích):
-  1. Chọn tệp: bấm nút **kẹp giấy** (hoặc chữ `Tệp`) ở cuối ô soạn hoặc `Ctrl+O` để mở hộp chọn tệp; hoặc gõ `/file ~/Downloads/bao-cao.pdf ~/Pictures/a.png`; hoặc kéo tệp từ Finder thả vào terminal (terminal dán đường dẫn) rồi dùng `/file`.
-  2. Các tệp hiện ở dòng trên ô soạn. Gõ chú thích nếu muốn, `⏎` để gửi, `Esc` để bỏ.
+  1. Chọn tệp: bấm nút **kẹp giấy** (hoặc chữ `Tệp`) ở cuối ô soạn hoặc `Ctrl+O` để mở hộp chọn tệp; hoặc gõ `/file ~/Downloads/bao-cao.pdf ~/Pictures/a.png`; hoặc **kéo thả tệp** (từ Finder, hoặc ảnh thu nhỏ sau khi chụp màn hình) vào terminal: tệp được đính kèm luôn thay vì hiện đường dẫn; hoặc bấm **`Ctrl+V`** để đính kèm ảnh đang có trong clipboard (chụp màn hình vào clipboard bằng `⌃⇧⌘4`). Chữ đã gõ trước đó được giữ làm chú thích.
+  2. Các tệp hiện ở dòng trên ô soạn. Gõ chú thích nếu muốn (định dạng như `**đậm**` dùng được), `⏎` để gửi, `Esc` để bỏ.
 
   Ảnh jpg/png dưới 10 MB gửi dạng ảnh; mp4/mov/m4v gửi dạng video xem được ngay trong Telegram (thời lượng và khung hình đọc từ tệp, có ảnh bìa nếu máy cài `ffmpeg`); còn lại dạng tệp. Ảnh và video gộp chung album. Nhiều tệp được gộp thành album tối đa 10, chú thích ở tệp đầu. Đang trả lời một tin thì tệp gửi kèm làm trả lời. Trong lúc gửi, thanh tiêu đề hiện đã gửi được bao nhiêu (phần trăm và MB); tệp vượt giới hạn của Telegram (2000 MB, 4000 MB với Premium) bị từ chối ngay, trước khi tải lên. `Ctrl+X` huỷ lần gửi đang chạy (album trước đó của cùng lần gửi đã đi thì vẫn ở lại). Trên Linux hộp chọn tệp cần `zenity` hoặc `kdialog`.
 - **Gửi vị trí:** `/position 10.7769, 106.7009` (hoặc `/vitri`), hoặc dán link Google Maps có toạ độ.
@@ -262,7 +262,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Ai đã thả react ›** (tin có react): từng người kèm emoji họ thả, các dòng trên cùng để lọc theo một emoji; click vào tên để mở chat với người đó. Không ai được báo là bạn đã xem. Trong nhóm, Telegram chỉ cho xem với nhóm nhỏ (nhóm lớn thì không có mục này), kênh thì không bao giờ; tải tối đa 100 người, nhiều hơn thì tiêu đề ghi rõ.
 - **Ghim** mở menu con: trong nhóm chọn *Ghim và báo cho mọi người* hoặc *Ghim im lặng* (cần quyền admin); trong chat riêng chọn *Ghim cho cả hai bên* hoặc *Chỉ ghim cho tôi*. Tin đang ghim thì mục này là *Bỏ ghim*.
 - **Xoá** hỏi lại *Xoá với mọi người*. Không hoàn tác được.
-- **Chuyển tiếp:** sau khi chọn, click chat đích ở danh sách bên trái (hoặc gõ tìm rồi `⏎`).
+- **Chuyển tiếp:** mở popup trên khung tin nhắn, có ô tìm và danh sách chat. Click hoặc `⏎` chỉ đánh dấu chat đích (✓, tên hiện ở dòng *Gửi tới …* cuối popup); `⏎` lần nữa trên chat đã đánh dấu, hoặc click dòng đó, mới gửi. `Esc` hoặc click ra ngoài để huỷ.
 
 **Bằng bàn phím:** `Ctrl+B` (hoặc click một tin) để chọn tin, `↑` `↓` di chuyển, rồi:
 
@@ -273,7 +273,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 | `E` | Sửa tin của bạn: `⏎` lưu, `Esc` huỷ |
 | `D` | Xoá tin của bạn: `Y` để xác nhận, phím khác là giữ |
 | `R` | Thả reaction: bấm `1`…`7` (👍 👎 ❤ 🔥 🎉 😁 😢); bấm lại reaction đã thả để gỡ |
-| `F` | Chuyển tiếp: chọn chat đích, `⏎` gửi; đích là nhóm forum thì vào topic General |
+| `F` | Chuyển tiếp: popup, `⏎` chọn chat đích, `⏎` lần nữa để gửi; đích là nhóm forum thì vào topic General |
 | `O` / `L` | Mở link (bấm tiếp: link kế) / chép mọi link của tin, kể cả link ẩn |
 | `M` | Nhảy lên @mention gần nhất trong các tin đã tải |
 | `Esc` | Thôi chọn tin |
@@ -328,6 +328,7 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 | `Alt+Enter` / `Ctrl+J` | Xuống dòng |
 | `Ctrl+R` | Trả lời tin mới nhất |
 | `Ctrl+O` | Chọn tệp để gửi |
+| `Ctrl+V` | Đính kèm ảnh trong clipboard |
 | `Ctrl+X` | Huỷ gửi / tải tệp đang chạy |
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Di chuyển trong ô soạn |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Hoàn tác / xoá một từ / xoá tới đầu dòng |
@@ -433,7 +434,7 @@ set -g mouse on
 **Khác:**
 - Reaction chỉ có 7 emoji cố định; chat không cho emoji đó (ví dụ Saved Messages) thì Telegram từ chối và app báo lỗi.
 - Chuyển tiếp từng tin một, giữ tên người gửi gốc. Tệp gửi đi và tin chuyển tiếp hiện sau vài giây, khi app tải lại chat.
-- Telegram giới hạn 4.096 ký tự mỗi tin. Chú thích của tệp được gửi nguyên ký hiệu như đã gõ (chưa đổi thành định dạng).
+- Telegram giới hạn 4.096 ký tự mỗi tin, 1.024 ký tự mỗi chú thích tệp. Dán đường dẫn đầy đủ của một tệp có thật (dạng chữ) sẽ đính kèm tệp đó; muốn gửi đường dẫn dạng chữ thì gõ tay.
 - Giao diện chỉ có tiếng Việt, một bảng màu tối cố định.
 - App hiện thành một thiết bị mới trong Telegram › Settings › Devices. Đăng nhập nhiều lần liên tiếp có thể bị tạm khoá gửi mã (FLOOD_WAIT): chờ rồi thử lại.
 - App giữ chuột, nên bôi đen chữ do app làm thay terminal.

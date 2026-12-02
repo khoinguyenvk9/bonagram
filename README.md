@@ -150,7 +150,7 @@ The app itself needs nothing else; these tools turn on the parts that talk to th
 
 | What for | Debian / Ubuntu | Fedora | Arch |
 |---|---|---|---|
-| Copy (X11 / Wayland) | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` |
+| Copy, paste a picture (X11 / Wayland) | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` | `xclip` / `wl-clipboard` |
 | Open links and files | `xdg-utils` | `xdg-utils` | `xdg-utils` |
 | File dialog (`Ctrl+O`, paperclip) | `zenity` (KDE: `kdialog`) | `zenity` | `zenity` |
 | Play video in the terminal | `mpv` | `mpv` | `mpv` |
@@ -248,8 +248,8 @@ Settings and the session live in `~/.config/bonagram/`:
   A single `*` or `_` is not a mark, so `snake_case` and `2*3` are safe; put `\` before a mark to type it literally. Editing a message (`E`) turns its formatting back into marks, so nothing is lost.
 - **Editing keys:** `Ctrl+Z` undo, `Ctrl+W` delete a word, `Ctrl+U` delete to the start of the line, `Home` `End` (or `Ctrl+A` `Ctrl+E`) line start / end, `⌥←` `⌥→` by word, click to place the cursor.
 - **Send photos and files** (one or several, with a caption):
-  1. Pick them: click the **paperclip** (or the word `Tệp`) at the end of the message box, or press `Ctrl+O`, for the system file dialog; or type `/file ~/Downloads/report.pdf ~/Pictures/a.png`; or drag files from Finder into the terminal (it pastes the paths) and use `/file`.
-  2. The files are listed above the box. Type a caption if you like, `⏎` sends, `Esc` drops them.
+  1. Pick them: click the **paperclip** (or the word `Tệp`) at the end of the message box, or press `Ctrl+O`, for the system file dialog; or type `/file ~/Downloads/report.pdf ~/Pictures/a.png`; or **drag files** (from Finder, or the screenshot thumbnail) onto the terminal: they are attached instead of typed; or press **`Ctrl+V`** to attach the picture on the clipboard (a screenshot taken with `⌃⇧⌘4`). Text you typed before stays as the caption.
+  2. The files are listed above the box. Type a caption if you like (formatting like `**bold**` works), `⏎` sends, `Esc` drops them.
 
   A jpg/png under 10 MB goes as a photo; an mp4/mov/m4v goes as a video that plays inside Telegram (duration and frame size read from the file, a cover picture when `ffmpeg` is installed); anything else as a file. Photos and videos share albums. Several files go as albums of up to 10, the caption on the first. While replying, they are sent as the reply. While a send runs, the title bar shows how far it got (percent and MB); a file over Telegram's limit (2000 MB, 4000 MB with Premium) is refused before anything is uploaded. `Ctrl+X` stops a send in progress (files of an earlier album of the same send stay sent). On Linux the dialog needs `zenity` or `kdialog`.
 - **Send a location:** `/position 10.7769, 106.7009` (or `/vitri`), or paste a Google Maps link with coordinates.
@@ -264,7 +264,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Ai đã thả react ›** (who reacted), on a message with reactions: each person with their emoji, rows on top to show one emoji only; click a person to open the chat with them. Nobody is told that you looked. In groups Telegram shows the list only for small groups (the entry is left out otherwise) and never in channels; at most 100 people are fetched, the title says when there are more.
 - **Ghim** (pin) opens a sub-menu: in a group, *Ghim và báo cho mọi người* (pin and notify) or *Ghim im lặng* (pin silently; needs admin rights); in a private chat, *Ghim cho cả hai bên* (for both) or *Chỉ ghim cho tôi* (only for me). A pinned message offers *Bỏ ghim* (unpin) instead.
 - **Xoá** (delete) asks *Xoá với mọi người* (delete for everyone). Cannot be undone.
-- **Forward:** after picking it, click the target chat in the list (or search and `⏎`).
+- **Forward:** opens a popup over the messages with a search field and your chats. A click or `⏎` only marks the target (✓, named on the *Gửi tới …* row at the bottom); `⏎` again on the marked chat, or a click on that row, sends. `Esc` or a click outside cancels.
 
 **With the keyboard:** `Ctrl+B` (or a click on a message) selects messages, `↑` `↓` move, then:
 
@@ -275,7 +275,7 @@ Settings and the session live in `~/.config/bonagram/`:
 | `E` | Edit your message: `⏎` saves, `Esc` cancels |
 | `D` | Delete your message: `Y` confirms, any other key keeps it |
 | `R` | React: press `1`…`7` (👍 👎 ❤ 🔥 🎉 😁 😢); the same one again takes it back |
-| `F` | Forward: pick the target chat, `⏎` sends; a forum group gets it in its General topic |
+| `F` | Forward: a popup, `⏎` marks the target chat, `⏎` again sends; a forum group gets it in its General topic |
 | `O` / `L` | Open a link (again: the next one) / copy every link of the message, hidden ones included |
 | `M` | Jump to the nearest @mention above, among the loaded messages |
 | `Esc` | Stop selecting |
@@ -330,6 +330,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 | `Alt+Enter` / `Ctrl+J` | New line |
 | `Ctrl+R` | Reply to the newest message |
 | `Ctrl+O` | Pick files to send |
+| `Ctrl+V` | Attach the picture on the clipboard |
 | `Ctrl+X` | Stop the file send or download in progress |
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Move in the message box |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Undo / delete a word / delete to the line start |
@@ -435,7 +436,7 @@ set -g mouse on
 **Also:**
 - Reactions are 7 fixed emoji; a chat that does not allow one (Saved Messages, for example) makes Telegram refuse it and the app says so.
 - Forwarding is one message at a time, keeping the original sender. Sent files and forwards show after a few seconds, when the app reloads the chat.
-- Telegram allows 4,096 characters per message. File captions are sent with the marks as typed (not turned into formatting).
+- Telegram allows 4,096 characters per message, 1,024 per file caption. Pasting the full path of an existing file (as text) attaches the file; type the path to send it as text.
 - Vietnamese interface only, one fixed dark theme.
 - The app shows as a new device in Telegram › Settings › Devices. Signing in many times in a row can make Telegram pause sending codes (FLOOD_WAIT): wait and retry.
 - The app owns the mouse, so text selection is done by the app instead of the terminal.

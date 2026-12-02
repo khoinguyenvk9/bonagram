@@ -117,3 +117,37 @@ func BenchmarkViewFolders(b *testing.B) {
 		_ = m.View()
 	}
 }
+
+// The forward popup over 1,000 chats: hovering its rows, and typing a search, with the frame drawn after.
+func fwdBenchModel(b *testing.B) tea.Model {
+	mm := perfModel(b)
+	m := mm.(model)
+	cs := make([]chat, 1000)
+	for i := range cs {
+		cs[i] = chat{key: fmt.Sprint("u", i+1), title: fmt.Sprint("Người bạn số ", i), peer: &tg.InputPeerUser{UserID: int64(i + 1)}}
+	}
+	m.chats, m.cur = cs, "u1"
+	m.startForward(m.lines()[0])
+	return m
+}
+
+func BenchmarkForwardHover(b *testing.B) {
+	mm := fwdBenchModel(b)
+	m := mm.(model)
+	x, y, _, rows := m.fwdBox()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		mm, _ = mm.Update(tea.MouseMsg{X: x + 3, Y: y + fwdListTop + i%rows, Button: tea.MouseButtonNone, Action: tea.MouseActionMotion})
+		_ = mm.View()
+	}
+}
+
+func BenchmarkForwardSearch(b *testing.B) {
+	mm := fwdBenchModel(b)
+	mm, _ = mm.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("bạn")})
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		mm, _ = mm.Update(tea.KeyMsg{Type: tea.KeyDown})
+		_ = mm.View()
+	}
+}

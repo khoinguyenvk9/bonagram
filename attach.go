@@ -19,6 +19,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gotd/td/telegram/message"
+	"github.com/gotd/td/telegram/message/entity"
 	"github.com/gotd/td/telegram/message/styling"
 	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
@@ -157,7 +158,7 @@ func sendFiles(ctx context.Context, api *tg.Client, p tg.InputPeerClass, paths [
 	for _, g := range groups(us) {
 		var cap []styling.StyledTextOption
 		if caption != "" {
-			cap = []styling.StyledTextOption{styling.Plain(caption)}
+			cap = []styling.StyledTextOption{captionOpt(caption)}
 			caption = "" // only the first message gets it
 		}
 		if err := sendGroup(ctx, b, thumbs, g, cap); err != nil {
@@ -165,6 +166,21 @@ func sendFiles(ctx context.Context, api *tg.Client, p tg.InputPeerClass, paths [
 		}
 	}
 	return nil
+}
+
+// captionOpt is the caption with its Telegram markdown (**bold** and the like) turned into entities, as in
+// a text message.
+func captionOpt(caption string) styling.StyledTextOption {
+	plain, ents := parseMarkdown(caption)
+	return styling.Custom(func(eb *entity.Builder) error {
+		fs := make([]entity.Formatter, len(ents))
+		for i, e := range ents {
+			fs[i] = func(int, int) tg.MessageEntityClass { return e } // offsets are already the caption's
+		}
+		eb.Format(plain, fs...)
+		eb.Plain("") // the entities are exact: this stops gotd from re-measuring them to trim trailing spaces
+		return nil
+	})
 }
 
 // mediaOpt is what one file of a message becomes; gotd's photo, video and file builders are all of both kinds.
@@ -308,7 +324,6 @@ next:
 		}
 		m.attach = append(m.attach, p)
 	}
-	m.in.SetValue("")
 	m.layout()
 	m.render()
 }

@@ -1,7 +1,7 @@
 package main
 
 // The chat list folds into a rail of initials when the window is narrow (design board "Cửa sổ hẹp"): one
-// coloured tile per chat with its unread count, the full name on hover. Searching (Ctrl+K, or forwarding)
+// coloured tile per chat with its unread count, the full name on hover. Searching (Ctrl+K)
 // opens the full list again until a chat is picked.
 
 import (

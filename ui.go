@@ -198,7 +198,8 @@ type model struct {
 	reply     *line
 	edit      *line               // own message being edited (the text is in the input)
 	stash     string              // what was in the input before editing started
-	fwd       *line               // message waiting for a target chat (chosen in the search list)
+	fw        *fwdPick            // the forward popup (fwdpick.go)
+	folds     map[string]string   // chat name → fold(name): searching folded 1,000 names per event, 2.5 ms
 	members   map[string][]member // members of basic groups, loaded at most once per chat
 	mc        []member            // @mention suggestions shown in the bar
 	msel      int
@@ -265,7 +266,7 @@ func newModel(ctx context.Context, api *tg.Client, events <-chan tea.Msg, cfg co
 	return model{
 		ctx: ctx, api: api, events: events, cfg: cfg, side: side, sideWant: want, folded: side == railW, focused: true, searching: true,
 		msgs: map[string][]line{}, more: map[string]bool{}, detached: map[string]bool{}, told: map[string]bool{}, thumbs: map[int]*thumb{},
-		archived: map[string]bool{}, typing: map[string][]typer{}, tabMemo: &tabMemo{}, drafts: map[string]string{}, pins: map[string][]pinned{}, pinAt: map[string]int{}, vp: viewport.New(0, 0), in: in, search: s,
+		archived: map[string]bool{}, typing: map[string][]typer{}, tabMemo: &tabMemo{}, folds: map[string]string{}, drafts: map[string]string{}, pins: map[string][]pinned{}, pinAt: map[string]int{}, vp: viewport.New(0, 0), in: in, search: s,
 	}
 }
 
@@ -456,15 +457,18 @@ func placed(rest []chat, c chat, was int) []chat {
 func (m *model) filtering() bool { return strings.TrimSpace(m.search.Value()) != "" }
 
 // visible lists the chat indexes shown on the left: all of them, or the search matches.
-func (m *model) visible() []int {
-	q := fold(strings.TrimSpace(m.search.Value()))
+func (m *model) visible() []int { return m.visibleFor(m.search.Value(), m.curFolder()) }
+
+// visibleFor lists the chats in folder f (nil: all) or, with a query, the matches in every chat and then the
+// people found on the server.
+func (m *model) visibleFor(q string, f *folder) []int {
+	q = fold(strings.TrimSpace(q))
 	out := make([]int, 0, len(m.chats))
-	f := m.curFolder() // a search looks through every chat, not only the folder's
 	for i := range m.chats {
 		if q == "" && f != nil && !f.has(&m.chats[i]) {
 			continue
 		}
-		if q == "" || strings.Contains(fold(m.chats[i].title+" "+m.chats[i].username), q) {
+		if q == "" || strings.Contains(m.foldName(m.chats[i].title+" "+m.chats[i].username), q) {
 			out = append(out, i)
 		}
 	}
@@ -474,6 +478,16 @@ func (m *model) visible() []int {
 		}
 	}
 	return out
+}
+
+// foldName is fold(name), remembered: names rarely change, and folding is what a search spends its time on.
+func (m *model) foldName(name string) string {
+	f, ok := m.folds[name]
+	if !ok {
+		f = fold(name)
+		m.folds[name] = f
+	}
+	return f
 }
 
 // chatAt is entry i of visible(): a chat of the list, or a server search result.
@@ -506,11 +520,19 @@ const (
 	peopleMin   = 3                      // shorter queries are not sent (Telegram refuses or floods them)
 )
 
+// query is the text chats are searched for: the forward popup's while it is open, else the list's.
+func (m *model) query() string {
+	if m.fw != nil {
+		return m.fw.q.Value()
+	}
+	return m.search.Value()
+}
+
 // peopleCheck runs after the search text changed: drops old server results and asks again after a pause.
 func (m *model) peopleCheck() tea.Cmd {
 	m.found = nil
 	m.fseq++
-	q := strings.TrimPrefix(strings.TrimSpace(m.search.Value()), "@")
+	q := strings.TrimPrefix(strings.TrimSpace(m.query()), "@")
 	if m.api == nil || len([]rune(q)) < peopleMin {
 		return nil
 	}
@@ -519,10 +541,10 @@ func (m *model) peopleCheck() tea.Cmd {
 }
 
 func (m *model) onPeopleTick(t peopleTick) tea.Cmd {
-	if t.seq != m.fseq || !m.filtering() {
+	if t.seq != m.fseq || strings.TrimSpace(m.query()) == "" {
 		return nil
 	}
-	ctx, api, q := m.ctx, m.api, strings.TrimPrefix(strings.TrimSpace(m.search.Value()), "@")
+	ctx, api, q := m.ctx, m.api, strings.TrimPrefix(strings.TrimSpace(m.query()), "@")
 	return func() tea.Msg {
 		found, err := searchPeople(ctx, api, q)
 		return peopleMsg{t.seq, found, err}
@@ -530,7 +552,7 @@ func (m *model) onPeopleTick(t peopleTick) tea.Cmd {
 }
 
 func (m *model) onPeople(r peopleMsg) tea.Cmd {
-	if r.seq != m.fseq || !m.filtering() {
+	if r.seq != m.fseq || strings.TrimSpace(m.query()) == "" {
 		return nil
 	}
 	if r.err != nil {
@@ -688,7 +710,7 @@ func (m *model) leave() {
 			m.drafts[k] = text
 		}
 	}
-	m.reply, m.edit, m.fwd, m.react, m.delID, m.prompt, m.browse, m.attach = nil, nil, nil, nil, 0, "", false, nil
+	m.reply, m.edit, m.react, m.delID, m.prompt, m.browse, m.attach = nil, nil, nil, 0, "", false, nil
 	m.mactive, m.mc, m.pend, m.ms, m.ec = false, nil, nil, nil, nil
 	if mk := m.mk(); m.detached[mk] { // an old stretch is not kept: the chat opens at its end next time
 		delete(m.detached, mk)
@@ -966,6 +988,13 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		return m.onReadIn(msg)
 	case mentionMsg:
 		return m.onMention(msg)
+	case clipMsg:
+		if msg.err != nil {
+			return m.toastCmd(msg.err.Error())
+		}
+		if m.curChat() != nil {
+			m.stage([]string{msg.path})
+		}
 	case pickedMsg:
 		m.picking = false
 		switch {
@@ -1207,6 +1236,9 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	if m.menu != nil {
 		return m.menuKey(s)
 	}
+	if m.fw != nil {
+		return m.fwdKey(k)
+	}
 	if m.help {
 		return m.helpKey(s)
 	}
@@ -1264,6 +1296,8 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		return m.startBrowse(len(m.lines()) - 1)
 	case "ctrl+o":
 		return m.pickCmd()
+	case "ctrl+v":
+		return m.pasteImageCmd()
 	case "ctrl+r":
 		if ls := m.lines(); len(ls) > 0 {
 			m.setReply(&ls[len(ls)-1])
@@ -1280,6 +1314,12 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		return m.scroll(k, s == "pgup")
 	case "enter":
 		return m.send()
+	}
+	if k.Paste && m.edit == nil && m.curChat() != nil {
+		if ps := droppedFiles(string(k.Runes)); ps != nil { // files dragged onto the terminal: attach them
+			m.stage(ps)
+			return nil
+		}
 	}
 	var c tea.Cmd
 	before := m.in.ver
@@ -1318,7 +1358,14 @@ func (m *model) send() tea.Cmd {
 		return m.finishEdit(text)
 	}
 	if rest, ok := strings.CutPrefix(text, "/file "); ok {
-		m.stage(parsePaths(rest))
+		if m.stage(parsePaths(rest)); m.attach != nil {
+			m.in.SetValue("")
+		}
+		return nil
+	}
+	if ps := droppedFiles(text); ps != nil { // a terminal that typed the dropped paths instead of pasting them
+		m.in.SetValue("")
+		m.stage(ps)
 		return nil
 	}
 	for _, cmd := range []string{"/position", "/vitri"} {
@@ -1469,15 +1516,8 @@ func (m *model) searchKey(k tea.KeyMsg) tea.Cmd {
 	vis := m.visible()
 	switch k.String() {
 	case "esc":
-		if m.fwd != nil {
-			m.fwd = nil
-			m.setPrompt("")
-		}
 		m.stopSearch()
 	case "enter":
-		if m.fwd != nil {
-			return m.forwardTo(vis)
-		}
 		if m.sel < len(vis) {
 			return m.open(vis[m.sel])
 		}
@@ -1581,6 +1621,9 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 	if m.viewer != nil {
 		return nil
 	}
+	if m.fw != nil {
+		return m.fwdMouse(e)
+	}
 	if m.menu != nil {
 		if cmd, done := m.menuMouse(e); done {
 			return cmd
@@ -1651,10 +1694,6 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		} else if e.Y >= listY0 {
 			vis := m.visible()
 			if p := m.top + (e.Y-listY0)/itemRows; p < len(vis) {
-				if m.fwd != nil { // choosing where to forward: the click picks the target
-					m.sel = p
-					return m.forwardTo(vis)
-				}
 				return m.open(vis[p])
 			}
 		}
@@ -1697,7 +1736,7 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 
 // focusInput is a click on the input box: leave browsing or searching and drop any question that was open.
 func (m *model) focusInput() {
-	m.delID, m.react, m.fwd = 0, nil, nil
+	m.delID, m.react = 0, nil
 	m.prompt = ""
 	if m.searching {
 		m.stopSearch()
