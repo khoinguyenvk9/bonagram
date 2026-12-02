@@ -154,10 +154,7 @@ func (m *model) actionKey(s string, l line) (tea.Cmd, bool) {
 		if l.id == 0 {
 			return nil, true
 		}
-		cp := l
-		m.fwd = &cp
-		m.setPrompt("Chuyển tiếp: chọn chat đích bên trái, Enter để gửi · Esc huỷ")
-		m.startSearch(true)
+		m.startForward(l)
 	case "o":
 		links := linksOf(l.msg)
 		if len(links) == 0 {
@@ -249,24 +246,6 @@ func (m *model) finishEdit(text string) tea.Cmd {
 		return nil
 	}
 	return m.act("edit", m.mk(), l.id, text, func() error { return editText(ctx, api, c.peer, l.id, text) })
-}
-
-// forwardTo sends the message waiting in m.fwd to the chat highlighted in the search list.
-func (m *model) forwardTo(vis []int) tea.Cmd {
-	l, from := m.fwd, m.curChat()
-	if l == nil || from == nil || m.sel >= len(vis) {
-		return nil
-	}
-	to, src, ctx, api := m.chats[m.pick(vis[m.sel])], from.peer, m.ctx, m.api
-	m.fwd = nil
-	m.setPrompt("")
-	m.stopSearch()
-	do := m.act("forward", "", l.id, to.title, func() error { return forwardMsg(ctx, api, src, to.peer, l.id) })
-	return func() tea.Msg {
-		a := do().(actMsg)
-		a.key = to.key
-		return a
-	}
 }
 
 // refresh fetches the newest messages of the open chat again when key is that chat: what we upload or

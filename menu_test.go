@@ -118,16 +118,33 @@ func TestClickPicksForwardTarget(t *testing.T) {
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	rightClick(t, a, 6)
 	clickItem(t, a, "Chuyển tiếp")
-	if a.m().fwd == nil {
-		t.Fatal("forwarding starts")
+	m := a.m()
+	if m.fw == nil {
+		t.Fatal("forwarding opens the popup")
 	}
-	y := listY0 + itemRows // second chat in the list: Lan
-	a.run(a.send(tea.MouseMsg{X: 3, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}))
+	n := a.rec.count()
+	a.run(a.send(tea.MouseMsg{X: 3, Y: listY0 + itemRows, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}))
+	if m = a.m(); m.fw != nil || a.rec.count() != n || m.cur != "u1" {
+		t.Fatal("a click in the chat list behind the popup closes it and sends nothing")
+	}
+	rightClick(t, a, 6)
+	clickItem(t, a, "Chuyển tiếp")
+	m = a.m()
+	x, y, _, rows := m.fwdBox()
+	click := func(y int) {
+		a.run(a.send(tea.MouseMsg{X: x + 3, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}))
+		a.send(tea.MouseMsg{X: x + 3, Y: y, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+	}
+	click(y + fwdListTop + 1) // second chat: Lan
+	if m = a.m(); m.fw == nil || m.fw.to.key != "u3" || a.rec.count() != n {
+		t.Fatal("a click on a chat only marks it")
+	}
+	click(y + fwdChrome + rows - 2) // the send row
 	req, ok := a.rec.last(t).(*tg.MessagesForwardMessagesRequest)
 	if !ok || req.ToPeer.(*tg.InputPeerUser).UserID != 3 {
-		t.Fatalf("a click on a chat forwards there: %+v", a.rec.last(t))
+		t.Fatalf("the send row forwards to the marked chat: %+v", a.rec.last(t))
 	}
-	if a.m().cur != "u1" {
+	if m = a.m(); m.cur != "u1" || m.fw != nil {
 		t.Fatal("forwarding does not change the open chat")
 	}
 }

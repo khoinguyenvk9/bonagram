@@ -2,6 +2,12 @@
 
 Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 
+## v0.5.0
+
+- Forwarding opens a popup with a search field and the chats: a click or Enter only marks the target, a second Enter (or the *Gửi tới …* row) sends. One click in the chat list used to send at once, so messages went to the wrong person.
+- `Ctrl+V` attaches the picture on the clipboard (a screenshot), and files dragged onto the terminal (also the screenshot thumbnail) are attached at once instead of their paths being typed. Text typed before stays as the caption.
+- File captions keep their formatting (`**bold**`, `` `code` ``, links), like text messages.
+
 ## v0.4.0
 
 **Files and video**

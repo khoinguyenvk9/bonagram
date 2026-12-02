@@ -586,6 +586,8 @@ func (m model) hints(w int) string {
 	type hint struct{ key, what string }
 	hs := []hint{{"enter", "gửi"}, {"alt+enter", "xuống dòng"}, {"", "chuột phải: thao tác"}, {"F1", "trợ giúp"}}
 	switch {
+	case m.fw != nil:
+		hs = []hint{{"↑↓", "chọn chat"}, {"enter", "chọn, lần nữa để gửi"}, {"esc", "huỷ"}}
 	case m.ms != nil:
 		hs = []hint{{"enter", "tìm / mở tin"}, {"↑↓", "chọn kết quả"}, {"esc", "đóng"}}
 	case m.searching:
@@ -728,6 +730,9 @@ func (m model) View() string {
 	m.railTip(rows)
 	if m.menu != nil {
 		m.overlayMenu(rows)
+	}
+	if m.fw != nil {
+		m.overlayForward(rows)
 	}
 	var b strings.Builder
 	for _, r := range rows {

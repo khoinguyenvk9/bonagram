@@ -2,6 +2,12 @@
 
 English: [CHANGELOG.md](CHANGELOG.md)
 
+## v0.5.0
+
+- Chuyển tiếp mở popup có ô tìm và danh sách chat: click hoặc Enter chỉ đánh dấu chat đích, Enter lần nữa (hoặc dòng *Gửi tới …*) mới gửi. Trước đây một click ở danh sách chat là gửi ngay, dễ gửi nhầm người.
+- `Ctrl+V` đính kèm ảnh trong clipboard (ảnh chụp màn hình); kéo thả tệp vào terminal (cả ảnh thu nhỏ sau khi chụp màn hình) là đính kèm luôn thay vì hiện đường dẫn. Chữ đã gõ trước đó được giữ làm chú thích.
+- Chú thích của tệp giữ định dạng (`**đậm**`, `` `code` ``, link) như tin nhắn thường.
+
 ## v0.4.0
 
 **Tệp và video**
