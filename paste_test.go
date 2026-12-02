@@ -3,18 +3,28 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+// dropText is what the terminal types for a dropped file: spaces escaped on macOS/Linux, quoted on Windows
+// (where the backslash separates folders).
+func dropText(p string) string {
+	if runtime.GOOS == "windows" {
+		return `"` + p + `"`
+	}
+	return strings.ReplaceAll(p, " ", `\ `)
+}
+
 func TestDroppedFiles(t *testing.T) {
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "Ảnh chụp 1.png"), filepath.Join(dir, "b.pdf")
 	os.WriteFile(a, []byte("x"), 0o600)
 	os.WriteFile(b, []byte("y"), 0o600)
-	esc := strings.ReplaceAll(a, " ", `\ `)
+	esc := dropText(a)
 	for in, want := range map[string]int{
 		esc:                    1, // Ghostty, iTerm2, Terminal.app: spaces escaped
 		"'" + a + "' " + b:     2, // quoted, several files
@@ -40,7 +50,7 @@ func TestDropAndPasteStageFiles(t *testing.T) {
 	for _, r := range "chú thích" {
 		a.key(string(r))
 	}
-	a.send(tea.KeyMsg{Type: tea.KeyRunes, Paste: true, Runes: []rune(strings.ReplaceAll(f, " ", `\ `))})
+	a.send(tea.KeyMsg{Type: tea.KeyRunes, Paste: true, Runes: []rune(dropText(f))})
 	m := a.m()
 	if len(m.attach) != 1 || m.attach[0] != f || m.in.Value() != "chú thích" || a.rec.count() != 0 {
 		t.Fatalf("a dropped file is staged and the caption kept: %q %q", m.attach, m.in.Value())
@@ -77,6 +87,9 @@ func TestDropAndPasteStageFiles(t *testing.T) {
 }
 
 func TestKeepTempCopiesScreenshot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("macOS screenshot folders; keepTemp looks for /TemporaryItems/")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
