@@ -137,9 +137,16 @@ func searchDemo() []line {
 	}
 }
 
-// writeShot turns a frame into HTML: each SGR colour, bold, italic, underline, strike and reverse becomes a span.
+// writeShot writes a frame as an HTML page (shotHTML).
 func writeShot(t *testing.T, path, frame string) {
 	t.Helper()
+	if err := os.WriteFile(path, []byte(shotHTML(frame)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// shotHTML turns a frame into HTML: each SGR colour, bold, italic, underline, strike and reverse becomes a span.
+func shotHTML(frame string) string {
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><meta charset="utf-8"><style>
 html,body{margin:0;background:#ff00ff}
@@ -295,9 +302,7 @@ span{display:inline-block;height:18px;vertical-align:top}
 		b.WriteString("</span>")
 	}
 	b.WriteString("</div></pre>")
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	return b.String()
 }
 
 // shotScenes draws the other README pictures, each from a fresh demo: the right-click menu of a message, who

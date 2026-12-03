@@ -38,6 +38,7 @@ func TestReactionAnnounced(t *testing.T) {
 		{key: "u1", title: "Đạt", peer: &tg.InputPeerUser{UserID: 1}},
 		{key: "c2", title: "Nhóm", peer: &tg.InputPeerChat{ChatID: 2}},
 		{key: "c3", title: "Ồn ào", muted: true, peer: &tg.InputPeerChat{ChatID: 3}},
+		{key: "u4", title: "Huy", peer: &tg.InputPeerUser{UserID: 4}},
 	}})
 	send(tea.KeyMsg{Type: tea.KeyCtrlN}) // open Đạt
 	send(histMsg{mk: "c2", key: "c2", lines: []line{
@@ -46,7 +47,7 @@ func TestReactionAnnounced(t *testing.T) {
 	}})
 
 	send(reactMsg{key: "c2", id: 5, news: []newReact{{"u7", "?", "❤"}}})
-	if got := toast(); got != "Nhóm: Lan thả ❤ vào: hẹn họp thứ hai" {
+	if got := toast(); got != "Nhóm · Lan thả ❤ vào: hẹn họp thứ hai" {
 		t.Fatalf("toast = %q", got)
 	}
 	send(toastOff{mm.(model).toastSeq})
@@ -55,7 +56,12 @@ func TestReactionAnnounced(t *testing.T) {
 		t.Fatalf("an announced reaction must not be announced again: %q", got)
 	}
 	send(reactMsg{key: "c2", id: 99, news: []newReact{{"u8", "Huy", "👍"}, {"u9", "Mai", "🔥"}}}) // not loaded
-	if got := toast(); got != "Nhóm: Huy và 1 người khác thả 👍 vào: tin của bạn" {
+	if got := toast(); got != "Nhóm · Huy và 1 người khác thả 👍 vào: tin của bạn" {
+		t.Fatalf("toast = %q", got)
+	}
+	send(toastOff{mm.(model).toastSeq})
+	send(reactMsg{key: "u4", id: 1, news: []newReact{{"u4", "Huy", "👍"}}}) // a private chat: its name once
+	if got := toast(); got != "Huy thả 👍 vào: tin của bạn" {
 		t.Fatalf("toast = %q", got)
 	}
 	send(toastOff{mm.(model).toastSeq})

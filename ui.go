@@ -2047,8 +2047,12 @@ func (m *model) onReact(ev reactMsg) tea.Cmd {
 				body = "tin của bạn"
 			}
 			text := who + " thả " + r.emoji + " vào: " + body
+			toast := c.title + " · " + text
+			if c.key[0] == 'u' { // the name is the chat's: once is enough
+				toast = text
+			}
 			termWrite("\a")
-			cmds = append(cmds, m.toastCmd(c.title+": "+text))
+			cmds = append(cmds, m.toastCmd(toast))
 			if !m.focused {
 				termWrite(osc(c.title, text))
 			}

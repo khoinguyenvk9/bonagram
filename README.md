@@ -12,6 +12,10 @@ Written in Go with [gotd/td](https://github.com/gotd/td) (the Telegram connectio
 
 > **Heads-up:** the interface text (labels, hints, notices, the in-app guide) is in **Vietnamese** only for now. This README gives each label with its meaning. Chat content is shown as is, in any language.
 
+![bonagram demo: folders, chat search, Markdown, notices, menus, forwarding, search in a chat, uploads, the folded list](docs/demo.gif)
+
+*A 48-second tour on sample data, drawn from the app's own output by `scripts/video.sh`. Sharper version: [docs/demo.mp4](docs/demo.mp4).*
+
 ![bonagram screenshot](docs/screenshot.png)
 
 *Sample data (made-up names and messages), rendered from the app's own output by `scripts/shots.sh`: chat folders as tabs, read marks (✓✓), "typing…" in the list and the title row, a reply quote, formatting, links, a code block, a file card and a location card. Real colours and fonts depend on your terminal.*

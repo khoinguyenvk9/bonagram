@@ -2,6 +2,11 @@
 
 English: [CHANGELOG.md](CHANGELOG.md)
 
+## Chưa phát hành
+
+- Video giới thiệu 48 giây ở đầu README (`scripts/video.sh`, dựng từ dữ liệu mẫu).
+- Thông báo react trong chat riêng không còn lặp tên ("Minh Anh thả ♥ vào: …"); trong nhóm là "Nhóm · Bình thả ♥ vào: …", giống thông báo tin nhắn.
+
 ## v0.6.0
 
 - Tìm trong chat (`Ctrl+F`) có ô tìm riêng ở đầu khung chat, ô soạn tin giữ nguyên chữ đang gõ; từ khớp được tô màu trong kết quả (không phân biệt hoa thường, có dấu hay không).
