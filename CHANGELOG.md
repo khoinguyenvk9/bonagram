@@ -2,6 +2,12 @@
 
 Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 
+## Unreleased
+
+- Searching a chat (`Ctrl+F`) has its own field in the chat header, so the message box keeps what you were typing; matches are highlighted in the results (case and accents ignored).
+- Fixed: the search crashed the app when a match sat after accented Vietnamese text.
+- Fixed: reactions to your messages stayed unread after the app restarted when a chat had many of them (only the first batch was marked read).
+
 ## v0.5.0
 
 - Forwarding opens a popup with a search field and the chats: a click or Enter only marks the target, a second Enter (or the *Gửi tới …* row) sends. One click in the chat list used to send at once, so messages went to the wrong person.

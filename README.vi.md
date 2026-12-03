@@ -219,7 +219,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Tin của bạn** nằm trong khối nền ấm bên phải, kèm `✓` (đã gửi) hoặc `✓✓` (đã được đọc; trong nhóm là khi có người đọc). Mỗi ngày bắt đầu bằng dòng `─── Hôm nay ───`.
 - **Tin trả lời** có dòng trích dẫn `│ Tên  nội dung` phía trên. **Click vào trích dẫn** để nhảy tới tin gốc (được tô sáng; tin cũ hơn thì app tải đoạn tin quanh nó, `Esc` để về tin mới nhất).
 - **Tin ghim:** dòng *Ghim* ở đầu chat là tin ghim mới nhất (`Ghim 1/3` khi có nhiều). Click để nhảy tới tin đó; click tiếp để đi qua các tin ghim cũ hơn.
-- **Tìm trong chat:** `Ctrl+F`, gõ từ khoá rồi `⏎`; `↑` `↓` chọn kết quả, `⏎` mở đoạn tin quanh nó, `Esc` đóng. Tối đa 50 kết quả, mới nhất trước.
+- **Tìm trong chat:** `Ctrl+F` mở ô tìm ở đầu khung chat (ô soạn tin giữ nguyên bản nháp), gõ từ khoá rồi `⏎`; từ khớp được tô màu (không phân biệt hoa thường, có dấu hay không); `↑` `↓` chọn kết quả, `⏎` mở đoạn tin quanh nó, `Esc` đóng. Tối đa 50 kết quả, mới nhất trước.
 - **Tin cũ hơn:** cuộn lên đầu (hoặc `PgUp`) để tải thêm, tối đa `BONAGRAM_MAX_MESSAGES` tin.
 - **Link** màu xanh, rê chuột thì gạch chân, click để mở. Link ẩn sau chữ được ghi kèm địa chỉ.
 - **Hiển thị đầy đủ:** chữ đậm, nghiêng, gạch chân, gạch ngang, chữ ẩn, code, mention, hashtag; reaction thành các ô nhỏ (của bạn tô màu hổ phách); tin hệ thống viết thành chữ (ai tham gia, rời nhóm, đổi tên nhóm, cuộc gọi…). Câu trả lời bot gửi dần (sửa dần một tin) hiện trực tiếp.

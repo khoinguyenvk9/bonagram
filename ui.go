@@ -669,8 +669,6 @@ func (m *model) barText() string {
 		return mentionBar(m.mc, m.msel)
 	case len(m.ec) > 0:
 		return emojiBar(m.ec, m.esel)
-	case m.ms != nil:
-		return m.msBar()
 	case m.edit != nil:
 		return "✎ Sửa tin: " + m.edit.text + "   (Enter lưu · Esc huỷ)"
 	case m.attach != nil:
@@ -735,6 +733,9 @@ func (m *model) layout() {
 	m.in.SetWidth(m.vp.Width - 9 - m.btnW())
 	m.inH = m.in.Height()
 	m.search.Width = max(m.side-8-ansi.StringWidth(keyCap("ctrl+k")), 1) // margins, padding, prompt and the key cap
+	if m.ms != nil {
+		m.ms.q.Width = max(m.vp.Width-8-ansi.StringWidth(m.ms.status())-ansi.StringWidth(keyCap("esc"))-2, 1) // as above, plus the status
+	}
 }
 
 func (m model) windowTitle() string {
@@ -1741,6 +1742,7 @@ func (m *model) focusInput() {
 	if m.searching {
 		m.stopSearch()
 	}
+	m.stopMsgSearch() // typing a message again: the results go
 	m.browse = false
 	m.in.Focus()
 	m.layout()

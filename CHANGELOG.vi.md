@@ -2,6 +2,12 @@
 
 English: [CHANGELOG.md](CHANGELOG.md)
 
+## Chưa phát hành
+
+- Tìm trong chat (`Ctrl+F`) có ô tìm riêng ở đầu khung chat, ô soạn tin giữ nguyên chữ đang gõ; từ khớp được tô màu trong kết quả (không phân biệt hoa thường, có dấu hay không).
+- Sửa: tìm kiếm làm app thoát khi từ khớp nằm sau đoạn chữ tiếng Việt có dấu.
+- Sửa: react vào tin của bạn vẫn báo chưa đọc sau khi mở lại app nếu chat có nhiều react (chỉ đợt đầu được đánh dấu đã đọc).
+
 ## v0.5.0
 
 - Chuyển tiếp mở popup có ô tìm và danh sách chat: click hoặc Enter chỉ đánh dấu chat đích, Enter lần nữa (hoặc dòng *Gửi tới …*) mới gửi. Trước đây một click ở danh sách chat là gửi ngay, dễ gửi nhầm người.

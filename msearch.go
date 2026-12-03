@@ -8,7 +8,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/charmbracelet/bubbles/cursor"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/gotd/td/tg"
@@ -21,12 +24,13 @@ const (
 )
 
 type msearch struct {
-	stash string // what was in the input box
-	ran   string // the query the results are for
-	res   []line // newest first
-	sel   int
-	busy  bool
-	seq   int
+	q    textinput.Model // its own field in the header, so the message box keeps its draft
+	ran  string          // the query the results are for
+	res  []line          // newest first
+	hit  [][2]int        // per result: the match in flat(text), in runes; -1 when not found
+	sel  int
+	busy bool
+	seq  int
 }
 
 type (
@@ -87,10 +91,14 @@ func (m *model) startMsgSearch() {
 	if c == nil || m.api == nil {
 		return
 	}
-	m.ms = &msearch{stash: m.in.Value()}
+	q := textinput.New()
+	q.Cursor.SetMode(cursor.CursorHide) // the real cursor shows where typing goes, see setCursor
+	q.Prompt, q.Placeholder = " ", "Tìm trong "+c.title+"…"
+	q.PlaceholderStyle, q.TextStyle = fg(cMuted), fg(cFg)
+	q.Focus()
+	m.ms = &msearch{q: q}
 	m.browse, m.searching = false, false
-	m.in.SetValue("")
-	m.in.Focus()
+	m.in.Blur()
 	m.layout()
 	m.render()
 }
@@ -99,28 +107,50 @@ func (m *model) stopMsgSearch() {
 	if m.ms == nil {
 		return
 	}
-	m.in.SetValue(m.ms.stash)
-	m.in.CursorEnd()
 	m.ms = nil
+	m.in.Focus()
 	m.layout()
 	m.render()
 }
 
-func (m *model) msBar() string {
-	s := m.ms
-	title := ""
-	if c := m.curChat(); c != nil {
-		title = c.title
-	}
+// msStatus is the end of the search field: how the search went.
+func (s *msearch) status() string {
 	switch {
 	case s.busy:
-		return "🔍 " + title + ": đang tìm…"
+		return "đang tìm…"
 	case len(s.res) > 0:
-		return "🔍 " + title + ": " + strconv.Itoa(len(s.res)) + " kết quả   (↑↓ chọn · Enter mở · gõ lại + Enter tìm tiếp · Esc đóng)"
+		return strconv.Itoa(len(s.res)) + " kết quả"
 	case s.ran != "":
-		return "🔍 " + title + ": không thấy \"" + s.ran + "\"   (Esc đóng)"
+		return "không thấy"
 	}
-	return "🔍 Tìm trong " + title + ": gõ từ khoá rồi Enter   (Esc đóng)"
+	return "Enter để tìm"
+}
+
+// matchAt finds q in s ignoring case and accents (like the chat search) and returns where, in runes of s.
+func matchAt(s, q string) [2]int {
+	fq := fold(q)
+	if fq == "" {
+		return [2]int{-1, -1}
+	}
+	rs := []rune(s)
+	var f strings.Builder
+	var at []int // rune of s behind each rune of f; folding a rune gives one rune or none (a combining mark)
+	for i, r := range rs {
+		for _, x := range fold(string(r)) {
+			f.WriteRune(x)
+			at = append(at, i)
+		}
+	}
+	j := strings.Index(f.String(), fq)
+	if j < 0 {
+		return [2]int{-1, -1}
+	}
+	k := utf8.RuneCountInString(f.String()[:j])
+	end := at[k+utf8.RuneCountInString(fq)-1] + 1
+	for end < len(rs) && fold(string(rs[end])) == "" { // keep the marks of the last letter
+		end++
+	}
+	return [2]int{at[k], end}
 }
 
 func (m *model) msKey(k tea.KeyMsg) tea.Cmd {
@@ -136,7 +166,7 @@ func (m *model) msKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "enter":
-		q := strings.TrimSpace(m.in.Value())
+		q := strings.TrimSpace(s.q.Value())
 		if c == nil {
 			return nil
 		}
@@ -170,7 +200,7 @@ func (m *model) msKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	var cmd tea.Cmd
-	m.in, cmd = m.in.Update(k)
+	s.q, cmd = s.q.Update(k)
 	return cmd
 }
 
@@ -180,6 +210,10 @@ func (m *model) onSearchResult(r searchMsg) {
 		return
 	}
 	s.busy, s.ran, s.res, s.sel = false, r.q, r.lines, 0
+	s.hit = make([][2]int, len(r.lines)) // once here, not per redraw: folding is per rune
+	for i, l := range r.lines {
+		s.hit[i] = matchAt(flat(l.text), r.q)
+	}
 	if r.err != nil {
 		m.err = "tìm tin lỗi: " + errText(r.err)
 	}
@@ -229,13 +263,19 @@ func (m *model) renderResults() {
 	m.lineAt, m.hits, m.links, m.nLines, m.quoteAt = m.lineAt[:0], m.hits[:0], m.links[:0], len(s.res), m.quoteAt[:0]
 	rows := make([]string, len(s.res))
 	for i, l := range s.res {
-		text := flat(l.text)
-		if at := strings.Index(strings.ToLower(text), strings.ToLower(s.ran)); at > 20 {
-			text = string([]rune(text)[len([]rune(text[:at]))-20:])
-			if sp := strings.IndexByte(text, ' '); sp >= 0 && sp < 20 { // start at a word, not in the middle of one
-				text = text[sp+1:]
+		rs, text := []rune(flat(l.text)), flat(l.text)
+		if h := s.hit[i]; h[0] >= 0 {
+			from, lead := 0, ""
+			if h[0] > 20 { // keep the match in view: start up to 20 runes before it, at a word
+				from, lead = h[0]-20, "…"
+				for j := from; j < h[0]; j++ {
+					if rs[j] == ' ' {
+						from = j + 1
+						break
+					}
+				}
 			}
-			text = "…" + text
+			text = lead + string(rs[from:h[0]]) + inkB(cAccent, string(rs[h[0]:h[1]])) + string(rs[h[1]:])
 		}
 		bar, head := " ", fg(cMuted).Render(l.at.Format("02/01 15:04"))+"  "+nameStyle(l.from).Render(l.from)+": "
 		row := ansi.Truncate(bar+" "+head+text, max(m.vp.Width-1, 1), "…")
