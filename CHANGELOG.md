@@ -2,6 +2,11 @@
 
 Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 
+## Unreleased
+
+- A 48-second demo video at the top of the README (`scripts/video.sh`, drawn from sample data).
+- Reaction notices in private chats no longer repeat the name ("Minh Anh thả ♥ vào: …"); in groups they read "Nhóm · Bình thả ♥ vào: …", like message notices.
+
 ## v0.6.0
 
 - Searching a chat (`Ctrl+F`) has its own field in the chat header, so the message box keeps what you were typing; matches are highlighted in the results (case and accents ignored).

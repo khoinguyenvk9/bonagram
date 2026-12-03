@@ -30,7 +30,7 @@ Single `package main`; the pieces that must be read together:
 - **`media.go`**: downloads, image drawing (Kitty unicode placeholders, or half-blocks fallback; `BONAGRAM_IMAGES` forces one), and `lockedOut`/`termWrite`.
 - **`input.go`**: filter that repairs mouse reports Bubble Tea split in two (they would otherwise be typed into the input box).
 
-README screenshots: `scripts/shots.sh` (fake data in `screenshot_test.go` → HTML → headless Chrome → ImageMagick); re-run it when the look changes. `demoModel` is the main picture (folders, typing, ✓✓); `shotScenes` draws the others (message menu, who reacted, chat › Thư mục, upload progress, folded rail + private chat), each from a fresh `demoModel`; look at the PNGs before committing (a scene that opens the wrong chat still "passes").
+README screenshots: `scripts/shots.sh` (fake data in `screenshot_test.go` → HTML → headless Chrome → ImageMagick); re-run it when the look changes. `demoModel` is the main picture (folders, typing, ✓✓); `shotScenes` draws the others (message menu, who reacted, chat › Thư mục, upload progress, folded rail + private chat), each from a fresh `demoModel`; look at the PNGs before committing (a scene that opens the wrong chat still "passes"). The README demo video is `scripts/video.sh` (`demo_test.go`: `TestDemoVideo` drives a `demoModel` through the scenes, one HTML page per frame under an English caption bar plus `frames.txt` durations → Chrome → ImageMagick (padded to 1050×950) → ffmpeg `docs/demo.mp4` → `docs/demo.gif`, ~1.5 MB); key commands are not run (ticks would block), results are sent by hand. Re-run it when the look or a shown feature changes, and look at stills before committing.
 
 ## Non-obvious things
 

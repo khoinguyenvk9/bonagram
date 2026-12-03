@@ -10,6 +10,10 @@
 
 Viết bằng Go với [gotd/td](https://github.com/gotd/td) (kết nối Telegram) và [Bubble Tea](https://github.com/charmbracelet/bubbletea) (giao diện terminal). Đây là client **không chính thức**, đăng nhập bằng tài khoản Telegram của chính bạn. Chỉ một file chạy, không cần cài thêm gì.
 
+![Video giới thiệu bonagram: thư mục, tìm chat, Markdown, thông báo, menu, chuyển tiếp, tìm trong chat, gửi tệp, danh sách thu gọn](docs/demo.gif)
+
+*Một vòng 48 giây trên dữ liệu mẫu, dựng từ chính giao diện của app bằng `scripts/video.sh` (chú thích tiếng Anh). Bản nét hơn: [docs/demo.mp4](docs/demo.mp4).*
+
 ![Giao diện bonagram](docs/screenshot.png)
 
 *Dữ liệu mẫu (tên và tin nhắn giả), dựng từ chính giao diện của app bằng `scripts/shots.sh`: thư mục chat dạng tab, dấu đã xem (✓✓), "đang soạn tin…" trong danh sách và trên tiêu đề, trích dẫn khi trả lời, chữ định dạng, link, khối code, thẻ tệp và thẻ vị trí. Màu và font thật phụ thuộc terminal của bạn.*
