@@ -2,7 +2,7 @@
 
 Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 
-## Unreleased
+## v0.6.0
 
 - Searching a chat (`Ctrl+F`) has its own field in the chat header, so the message box keeps what you were typing; matches are highlighted in the results (case and accents ignored).
 - Reactions to your messages ring the bell and show a notice like new messages ("Lan thả ❤ vào: …"), once each; muted chats stay quiet.

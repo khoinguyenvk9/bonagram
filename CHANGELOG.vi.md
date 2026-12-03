@@ -2,7 +2,7 @@
 
 English: [CHANGELOG.md](CHANGELOG.md)
 
-## Chưa phát hành
+## v0.6.0
 
 - Tìm trong chat (`Ctrl+F`) có ô tìm riêng ở đầu khung chat, ô soạn tin giữ nguyên chữ đang gõ; từ khớp được tô màu trong kết quả (không phân biệt hoa thường, có dấu hay không).
 - Ai thả react vào tin của bạn thì có chuông và thông báo như tin mới ("Lan thả ❤ vào: …"), mỗi react một lần; chat tắt tiếng thì im lặng.
