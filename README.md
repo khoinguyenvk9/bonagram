@@ -64,7 +64,7 @@ Written in Go with [gotd/td](https://github.com/gotd/td) (the Telegram connectio
 
 ## ✨ Highlights
 
-- **Messages arrive at once:** a bell, a small notice in the app, a desktop notification when the tab is not focused, `(3) bonagram` in the tab title. Muted chats stay quiet. Messages missed while offline are fetched again.
+- **Messages arrive at once:** a bell, a small notice in the app, a desktop notification when the tab is not focused, `(3) bonagram` in the tab title. Reactions to your messages are announced the same way ("Lan thả ❤ vào: …"), once each. Muted chats stay quiet. Messages missed while offline are fetched again.
 - **Messaging like the official app:** reply, edit, delete, forward, react, pin, `@mentions`, send photos and files (several at once, with a caption), send a location.
 - **Multi-line message box:** `**bold**` `__italic__` `` `code` `` formatting, emoji suggestions after `:`, undo, Vietnamese input methods (Telex/VNI).
 - **Right-click menus:** on a message (one-click reactions, reply, pin, delete…) and on a chat (pin, mute, delete).

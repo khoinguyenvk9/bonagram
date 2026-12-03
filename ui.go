@@ -81,9 +81,10 @@ type (
 		key    string
 		id     int
 		rs     []reaction
-		unread bool // someone reacted to an own message and it is not seen yet
-		canSee bool // who reacted can be listed (can_see_list)
+		news   []newReact // unseen reactions to an own message (the server repeats them in every update about it)
+		canSee bool       // who reacted can be listed (can_see_list)
 	}
+	newReact   struct{ who, name, emoji string } // peer key, name ("?" when the update did not carry it), emoji
 	renderTick struct{}
 	// editMsg: a message was edited (by its author, or by a bot streaming its answer).
 	editMsg struct {
@@ -247,6 +248,7 @@ type model struct {
 	note     string
 	toast    string
 	toastSeq int
+	heard    map[string]bool // reactions already announced: "chat/message/who/emoji"
 	title    string
 }
 
@@ -335,6 +337,11 @@ func (m *model) reactReadCmd(c *chat) tea.Cmd {
 		return nil
 	}
 	c.reacts = 0
+	for k := range m.heard { // seen: the same reaction given again later is news again
+		if strings.HasPrefix(k, c.key+"/") {
+			delete(m.heard, k)
+		}
+	}
 	ctx, api, p := m.ctx, m.api, c.peer
 	return func() tea.Msg {
 		_ = readReactions(ctx, api, p) // best effort, like readCmd
@@ -1200,9 +1207,13 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 				if t != nil {
 					where += " › " + t.title
 				}
-				cmds = append(cmds, m.toastCmd(where+": "+body))
+				say, sep := body, ": "
+				if c.key[0] != 'u' && !c.broadcast { // a group: say who wrote, like Telegram's notifications
+					say, sep = l.from+": "+body, " · "
+				}
+				cmds = append(cmds, m.toastCmd(where+sep+say))
 				if !m.focused {
-					termWrite(osc(where, body))
+					termWrite(osc(where, say))
 				}
 			}
 		}
@@ -1994,7 +2005,7 @@ func (m *model) olderCmd() tea.Cmd {
 // only if it is in the open view: a popular post can get a burst of these.
 func (m *model) onReact(ev reactMsg) tea.Cmd {
 	cmds := []tea.Cmd{m.wait()}
-	shown, open := false, m.mk()
+	shown, open, body := false, m.mk(), ""
 	for mk, ls := range m.msgs {
 		if mk != ev.key && !strings.HasPrefix(mk, ev.key+"#") {
 			continue
@@ -2002,20 +2013,64 @@ func (m *model) onReact(ev reactMsg) tea.Cmd {
 		if i := indexOfID(ls, ev.id); i >= 0 {
 			ls[i].reacts, ls[i].seeWho = ev.rs, ev.canSee
 			shown = shown || mk == open
+			body = flat(ls[i].text)
 		}
 	}
 	if shown && !m.redraw {
 		m.redraw = true
 		cmds = append(cmds, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return renderTick{} }))
 	}
-	if i := m.index(ev.key); ev.unread && i >= 0 {
+	if i := m.index(ev.key); len(ev.news) > 0 && i >= 0 {
 		c := &m.chats[i]
 		c.reacts++
+		fresh := m.freshReacts(ev)
 		if ev.key == m.cur && m.focused { // seen right away
 			cmds = append(cmds, m.reactReadCmd(c))
+		} else if len(fresh) > 0 && !c.muted { // told like a new message: bell, toast, desktop notice
+			r := fresh[0]
+			who := r.name
+			switch {
+			case c.key[0] == 'u': // a private chat: the other person
+				who = c.title
+			case who == "?":
+				if who = m.nameOf(r.who); who == "" {
+					who = "Ai đó"
+				}
+			}
+			if len(fresh) > 1 {
+				who += fmt.Sprintf(" và %d người khác", len(fresh)-1)
+			}
+			if r.emoji == "" {
+				r.emoji = "react"
+			}
+			if body == "" {
+				body = "tin của bạn"
+			}
+			text := who + " thả " + r.emoji + " vào: " + body
+			termWrite("\a")
+			cmds = append(cmds, m.toastCmd(c.title+": "+text))
+			if !m.focused {
+				termWrite(osc(c.title, text))
+			}
 		}
 	}
 	return tea.Batch(cmds...)
+}
+
+// freshReacts returns the reactions of ev not announced yet and remembers them: every update about a message
+// repeats all its unseen reactions, so one taken back or another given would announce the old ones again.
+func (m *model) freshReacts(ev reactMsg) []newReact {
+	if m.heard == nil || len(m.heard) > 2000 { // shortcut: forgetting them all may announce one twice, rare enough
+		m.heard = map[string]bool{}
+	}
+	var out []newReact
+	for _, r := range ev.news {
+		if k := ev.key + "/" + strconv.Itoa(ev.id) + "/" + r.who + "/" + r.emoji; !m.heard[k] {
+			m.heard[k] = true
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // onEdit replaces the content of an edited message wherever it is cached. A bot that streams its answer sends

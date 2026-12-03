@@ -307,13 +307,16 @@ func run(ctx context.Context) error {
 		push(toNewMsg(e, u.Message))
 		return nil
 	})
-	d.OnMessageReactions(func(_ context.Context, _ tg.Entities, u *tg.UpdateMessageReactions) error {
+	d.OnMessageReactions(func(_ context.Context, e tg.Entities, u *tg.UpdateMessageReactions) error {
 		if key := peerKey(u.Peer); key != "" {
-			unread := false
+			ent := peer.EntitiesFromUpdate(e)
+			var news []newReact
 			for _, r := range u.Reactions.RecentReactions {
-				unread = unread || r.Unread
+				if r.Unread {
+					news = append(news, newReact{who: peerKey(r.PeerID), name: peerTitle(ent, r.PeerID), emoji: reactionEmoji(r.Reaction)})
+				}
 			}
-			push(reactMsg{key: key, id: u.MsgID, rs: toReactions(u.Reactions), unread: unread, canSee: u.Reactions.CanSeeList})
+			push(reactMsg{key: key, id: u.MsgID, rs: toReactions(u.Reactions), news: news, canSee: u.Reactions.CanSeeList})
 		}
 		return nil
 	})

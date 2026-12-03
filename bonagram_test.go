@@ -596,7 +596,7 @@ func TestReactionsLive(t *testing.T) {
 	if mm.(model).redraw {
 		t.Fatal("a reaction elsewhere must not trigger a redraw")
 	}
-	send(reactMsg{key: "u2", id: 9, rs: []reaction{{"🔥", 2, false}}, unread: true})
+	send(reactMsg{key: "u2", id: 9, rs: []reaction{{"🔥", 2, false}}, news: []newReact{{"u2", "Lan", "🔥"}}})
 	if m := mm.(model); m.chats[m.index("u2")].reacts != 1 {
 		t.Fatal("an unseen reaction in a closed chat is counted")
 	}

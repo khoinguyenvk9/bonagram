@@ -62,7 +62,7 @@ Viết bằng Go với [gotd/td](https://github.com/gotd/td) (kết nối Telegr
 
 ## ✨ Điểm nổi bật
 
-- **Nhận tin ngay:** chuông, thông báo nhỏ trong app, thông báo desktop khi tab không được chọn, `(3) bonagram` trên tiêu đề tab. Chat tắt tiếng thì im lặng. Tin lỡ khi mất mạng được bù lại.
+- **Nhận tin ngay:** chuông, thông báo nhỏ trong app, thông báo desktop khi tab không được chọn, `(3) bonagram` trên tiêu đề tab. Ai thả react vào tin của bạn cũng được báo như vậy ("Lan thả ❤ vào: …"), mỗi react một lần. Chat tắt tiếng thì im lặng. Tin lỡ khi mất mạng được bù lại.
 - **Nhắn tin như app chính thức:** trả lời, sửa, xoá, chuyển tiếp, reaction, ghim tin, nhắc tên `@`, gửi ảnh và tệp (nhiều tệp, có chú thích), gửi vị trí.
 - **Ô soạn nhiều dòng:** định dạng `**đậm**` `__nghiêng__` `` `code` ``, gợi ý emoji khi gõ `:`, hoàn tác, gõ tiếng Việt Telex/VNI.
 - **Chuột phải là có menu:** trên tin (reaction một click, trả lời, ghim, xoá…) và trên chat (ghim, tắt thông báo, xoá).

@@ -5,6 +5,8 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 ## Unreleased
 
 - Searching a chat (`Ctrl+F`) has its own field in the chat header, so the message box keeps what you were typing; matches are highlighted in the results (case and accents ignored).
+- Reactions to your messages ring the bell and show a notice like new messages ("Lan thả ❤ vào: …"), once each; muted chats stay quiet.
+- Notices of group messages say who wrote them ("Nhóm · Lan: …"; the desktop notification is titled with the group, text "Lan: …"), like Telegram.
 - Fixed: the search crashed the app when a match sat after accented Vietnamese text.
 - Fixed: reactions to your messages stayed unread after the app restarted when a chat had many of them (only the first batch was marked read).
 
