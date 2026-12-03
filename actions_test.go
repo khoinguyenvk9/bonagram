@@ -33,6 +33,7 @@ type recorder struct {
 	topics   []tg.ForumTopicClass     // what listing forum topics answers
 	reactors []tg.MessagePeerReaction // who reacted, for messages.getMessageReactionsList
 	err      error                    // answers every request with this error when set
+	offsets  []int                    // messages.affectedHistory offsets for the next batched requests, one each
 }
 
 func (r *recorder) Invoke(_ context.Context, in bin.Encoder, out bin.Decoder) error {
@@ -68,6 +69,10 @@ func (r *recorder) Invoke(_ context.Context, in bin.Encoder, out bin.Decoder) er
 		box.Reactions, box.Users, box.Count = r.reactors, r.users, len(r.reactors)
 		if len(r.reactors) > reactorsMax {
 			box.Reactions, box.NextOffset = r.reactors[:reactorsMax], "next"
+		}
+	case *tg.MessagesAffectedHistory:
+		if len(r.offsets) > 0 {
+			box.Offset, r.offsets = r.offsets[0], r.offsets[1:]
 		}
 	case *tg.ContactsFound:
 		if r.found != nil {

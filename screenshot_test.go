@@ -44,8 +44,12 @@ func TestScreenshots(t *testing.T) {
 	a.send(searchMsg{seq: 0, q: "test", lines: searchDemo()})
 	m := a.m()
 	m.ms.seq, m.ms.ran, m.ms.res = 0, "test", searchDemo()
-	m.in.SetValue("test")
-	m.in.CursorEnd()
+	m.ms.hit = [][2]int{}
+	for _, l := range m.ms.res {
+		m.ms.hit = append(m.ms.hit, matchAt(flat(l.text), "test"))
+	}
+	m.ms.q.SetValue("test")
+	m.ms.q.CursorEnd()
 	m.ms.sel = 1
 	m.render()
 	a.set(m)

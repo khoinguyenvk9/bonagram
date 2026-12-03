@@ -556,10 +556,16 @@ func markRead(ctx context.Context, api *tg.Client, p tg.InputPeerClass, tp, upto
 }
 
 // readReactions marks every reaction to own messages in the chat seen (all topics of a forum too); reading
-// the messages does not, so without it other devices keep showing the reaction badge.
+// the messages does not, so without it other devices keep showing the reaction badge. The server works in
+// batches and says where it stopped (offset > 0): one call left the rest unread for the next start.
 func readReactions(ctx context.Context, api *tg.Client, p tg.InputPeerClass) error {
-	_, err := api.MessagesReadReactions(ctx, &tg.MessagesReadReactionsRequest{Peer: p})
-	return err
+	for range 100 {
+		res, err := api.MessagesReadReactions(ctx, &tg.MessagesReadReactionsRequest{Peer: p})
+		if err != nil || res.Offset <= 0 {
+			return err
+		}
+	}
+	return nil
 }
 
 // sendText posts text; replyTo (0 = none) is the message answered, topic (> 1) the forum topic to post into.

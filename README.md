@@ -64,7 +64,7 @@ Written in Go with [gotd/td](https://github.com/gotd/td) (the Telegram connectio
 
 ## ✨ Highlights
 
-- **Messages arrive at once:** a bell, a small notice in the app, a desktop notification when the tab is not focused, `(3) bonagram` in the tab title. Muted chats stay quiet. Messages missed while offline are fetched again.
+- **Messages arrive at once:** a bell, a small notice in the app, a desktop notification when the tab is not focused, `(3) bonagram` in the tab title. Reactions to your messages are announced the same way ("Lan thả ❤ vào: …"), once each. Muted chats stay quiet. Messages missed while offline are fetched again.
 - **Messaging like the official app:** reply, edit, delete, forward, react, pin, `@mentions`, send photos and files (several at once, with a caption), send a location.
 - **Multi-line message box:** `**bold**` `__italic__` `` `code` `` formatting, emoji suggestions after `:`, undo, Vietnamese input methods (Telex/VNI).
 - **Right-click menus:** on a message (one-click reactions, reply, pin, delete…) and on a chat (pin, mute, delete).
@@ -221,7 +221,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Your messages** sit in a warm block on the right with `✓` (sent) or `✓✓` (read; in groups, once anyone has read it). Each day starts with a `─── Hôm nay ───` (today) line.
 - **Replies** show a quote `│ Name  text` above them. **Click the quote** to jump to the message it answers (highlighted; an older one is loaded with the messages around it, `Esc` goes back to the latest).
 - **Pinned messages:** the *Ghim* (pinned) row at the top shows the newest pin (`Ghim 1/3` when there are several). Click it to jump to that message; click again for the older pins.
-- **Search a chat:** `Ctrl+F`, type, `⏎`; `↑` `↓` pick a result, `⏎` opens the messages around it, `Esc` closes. Up to 50 results, newest first.
+- **Search a chat:** `Ctrl+F` opens a search field in the chat header (the message box keeps its draft), type, `⏎`; matches are highlighted (case and accents ignored); `↑` `↓` pick a result, `⏎` opens the messages around it, `Esc` closes. Up to 50 results, newest first.
 - **Older messages:** scroll to the top (or `PgUp`) to load more, up to `BONAGRAM_MAX_MESSAGES`.
 - **Links** are blue, underlined on hover, opened by a click. A link hidden behind words gets its address written after them.
 - **Everything is drawn:** bold, italic, underline, strikethrough, spoilers, code, mentions, hashtags; reactions as small chips (yours in amber); service messages in words (someone joined, left, renamed the group, a call…). A bot that streams its answer by editing one message shows it live.

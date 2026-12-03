@@ -482,6 +482,17 @@ func (m model) listHead(w int) []string {
 	}
 }
 
+// msField is the message search field over the right pane (3 rows, half blocks above and below, like listHead):
+// the query, then how the search went and the key that closes it.
+func (m model) msField(w int) []string {
+	iw := max(w-4, 4)
+	edge := func(ch string) string { return paint("  "+ink(cWarm, strings.Repeat(ch, iw)), w, cFg, cSurface) }
+	end := ink(cMuted, m.ms.status()) + "  " + keyCap("esc") + "  "
+	ew := ansi.StringWidth(end)
+	in := paint(" "+m.ms.q.View(), max(iw-ew, 1), cFg, cWarm) + paint(end, ew, cFg, cWarm)
+	return []string{edge("▄"), paint("  "+in, w, cFg, cSurface), edge("▀")}
+}
+
 // chatSubtitle is the muted line under the chat name: what kind of chat it is; for a person, their online status.
 func chatSubtitle(c *chat, now time.Time) string {
 	var p []string
@@ -540,7 +551,7 @@ func (m model) attachButton() string {
 	}
 	clip, send := m.buttonLabels()
 	sendFg, sendBg, sendBold := cMuted, cKey, false
-	if (strings.TrimSpace(m.in.Value()) != "" && m.ms == nil) || m.attach != nil { // a search query is not a message
+	if strings.TrimSpace(m.in.Value()) != "" || m.attach != nil {
 		sendFg, sendBg, sendBold = cBg, cAccent, true
 	}
 	// Ghostty draws a Nerd Font icon two cells wide when a space follows it: one more space after each icon
@@ -685,6 +696,9 @@ func (m model) View() string {
 		paint("  "+fit(head, headW)+" "+end, rw, cFg, cSurface),
 		paint("", rw, cFg, cSurface),
 	}
+	if m.ms != nil { // Ctrl+F: the header becomes the search field, drawn like the chat search on the left
+		right = m.msField(rw)
+	}
 	if c != nil && hasTopics(c) {
 		l1, l2 := topicRows(c, rw-4)
 		right = append(right, paint("  "+l1, rw, cFg, cSurface), paint("  "+l2, rw, cFg, cSurface))
@@ -710,6 +724,8 @@ func (m model) View() string {
 	}
 	right = append(right, m.composeBox(rw)...)
 	switch { // the real cursor goes where the next typed character will appear
+	case m.ms != nil:
+		setCursor(1, side+1+2+1+1+textWidth(m.ms.q.Value(), m.ms.q.Position(), m.ms.q.Width)) // divider, margin, padding, prompt
 	case m.searching:
 		setCursor(4, 2+1+1+textWidth(m.search.Value(), m.search.Position(), m.search.Width)) // margin, padding, prompt
 	case m.in.Focused():
