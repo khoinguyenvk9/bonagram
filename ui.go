@@ -662,7 +662,7 @@ func (m *model) msgY() int {
 		y += 2
 	}
 	if len(m.pins[m.mk()]) > 0 {
-		y++ // the pinned message row
+		y += pinRows
 	}
 	return y
 }
@@ -739,7 +739,7 @@ func (m *model) layout() {
 	m.vp.Height = max(m.h-rows, 1)
 	m.in.SetWidth(m.vp.Width - 9 - m.btnW())
 	m.inH = m.in.Height()
-	m.search.Width = max(m.side-8-ansi.StringWidth(keyCap("ctrl+k")), 1) // margins, padding, prompt and the key cap
+	m.search.Width = max(m.side-2*listPad-4-ansi.StringWidth(keyCap("ctrl+k")), 1) // margins, padding, prompt and the key cap
 	if m.ms != nil {
 		m.ms.q.Width = max(m.vp.Width-8-ansi.StringWidth(m.ms.status())-ansi.StringWidth(keyCap("esc"))-2, 1) // as above, plus the status
 	}
@@ -1683,7 +1683,7 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		m.dragSel(e)
 	case m.txt.on && e.Action == tea.MouseActionRelease:
 		return m.endSel(e)
-	case e.X < m.side && e.Y == listY0-1 && len(m.folders) > 0 && !m.rail && tea.MouseEvent(e).IsWheel(): // the wheel over the tabs scrolls them
+	case e.X < m.side && e.Y == tabsY && len(m.folders) > 0 && !m.rail && tea.MouseEvent(e).IsWheel(): // the wheel over the tabs scrolls them
 		if e.Button == tea.MouseButtonWheelUp || e.Button == tea.MouseButtonWheelLeft {
 			m.scrollTabs(-1)
 		} else {
@@ -1699,9 +1699,9 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		if !press {
 			break
 		}
-		if e.Y < listY0-1 { // the search box
+		if e.Y < tabsY { // the search box
 			m.startSearch(false)
-		} else if e.Y == listY0-1 && len(m.folders) > 0 && !m.rail { // the folder tabs
+		} else if e.Y == tabsY && len(m.folders) > 0 && !m.rail { // the folder tabs
 			m.clickFolder(e.X)
 		} else if e.Y >= listY0 {
 			vis := m.visible()
@@ -1709,7 +1709,7 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 				return m.open(vis[p])
 			}
 		}
-	case press && e.Y == m.msgY()-1 && len(m.pins[m.mk()]) > 0 && m.curChat() != nil: // the pinned row
+	case press && e.Y >= m.msgY()-pinRows && e.Y < m.msgY() && len(m.pins[m.mk()]) > 0 && m.curChat() != nil: // the pinned row
 		return m.jumpPin()
 	case press && e.Y >= headRows && e.Y < headRows+2 && m.curChat() != nil && hasTopics(m.curChat()):
 		c := m.curChat()

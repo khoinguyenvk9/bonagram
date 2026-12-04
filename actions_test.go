@@ -447,8 +447,8 @@ func TestPinnedRowKeepsFrame(t *testing.T) {
 	before := a.m().msgY()
 	a.send(pinMsg{mk: "u1", list: []pinned{{6, "Quy định: không spam 😀 và không quảng cáo, đọc kỹ trước khi đăng bài vào nhóm này nhé"}}})
 	m := a.m()
-	if m.msgY() != before+1 {
-		t.Fatalf("the pinned row should push the messages down by one: %d -> %d", before, m.msgY())
+	if m.msgY() != before+pinRows {
+		t.Fatalf("the pinned band should push the messages down by %d: %d -> %d", pinRows, before, m.msgY())
 	}
 	lines := strings.Split(strings.TrimSuffix(m.View(), "\n"), "\n")
 	if len(lines) != m.h {

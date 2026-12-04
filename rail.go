@@ -96,6 +96,7 @@ func (m model) railView(bodyH int) []string {
 		row(strings.Repeat(" ", max((railW-ansi.StringWidth(key))/2, 0)) + key),
 		row(""),
 		row(""),
+		row(""),
 	}
 	vis := m.visible()
 	for p := m.top; p < len(vis) && len(left) < bodyH; p++ {
