@@ -276,12 +276,12 @@ func (m *model) drawTabs(w int) (string, []folderSpan) {
 	var b strings.Builder
 	var spans []folderSpan
 	if off > 0 {
-		b.WriteString(ink(cAccent, "‹") + " ")
-		spans = append(spans, folderSpan{0, 2, tabLeft})
+		b.WriteString(ink(cAccent, "‹") + strings.Repeat(" ", listPad-1))
+		spans = append(spans, folderSpan{0, listPad, tabLeft})
 	} else {
-		b.WriteString("  ")
+		b.WriteString(strings.Repeat(" ", listPad))
 	}
-	x, more := 2, false
+	x, more := listPad, false
 	for i := off; i < n; i++ {
 		f := &m.folders[i]
 		l := cut(f.title, 16)

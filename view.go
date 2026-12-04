@@ -38,8 +38,11 @@ var palette = []string{"#c3a6d8", "#9fc5a8", "#e0b48a", "#8fb8d8", "#d8a0a0", "#
 const (
 	followGap = 5 * time.Minute
 	itemRows  = 3 // a chat in the list: name, preview, blank
-	listY0    = 7 // blank, Bonagram, unread count, the 3-row search field, blank
+	listY0    = 8 // blank, Bonagram, unread count, the 3-row search field, the folder tabs (or blank), blank
+	tabsY     = listY0 - 2
 	headRows  = 3 // the header beside it: blank, chat name and what it is, blank
+	pinRows   = 3 // the pinned band: half blocks above and below its text, like the search field
+	listPad   = 3 // blank columns on each side of the chat list
 )
 
 // keyName writes a key the way the platform does: ⌃K ⌥⏎ ⏎ on macOS, Ctrl+K Alt+Enter Enter elsewhere.
@@ -193,6 +196,8 @@ func (m *model) render() {
 		head := mine || !followUp(l, prev)
 		if head {
 			runStart = i
+		}
+		if head || len(prev.reacts) > 0 { // a follow-up keeps clear of the reactions above it
 			out, outRow = append(out, ""), append(outRow, false)
 		}
 		m.lineAt = append(m.lineAt, len(out))
@@ -228,7 +233,7 @@ func (m *model) render() {
 			bubble = min(bubble, cw)
 		}
 		if len(l.reacts) > 0 {
-			block = append(block, reactionLine(l.reacts, bw))
+			block = append(block, "", reactionLine(l.reacts, bw))
 		}
 		if l.out && (i+1 == len(ls) || !followUp(ls[i+1], &ls[i])) { // the time and ✓✓ under the last of a run
 			block = append(block, when+m.ticks(ls, runStart))
@@ -399,7 +404,7 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 	if sel {
 		bg, bar = cSel, ink(cAccent, "▌")
 	}
-	cw := max(w-4, 4) // bar + space on the left, 2 on the right
+	cw := max(w-2*listPad, 4) // bar + spaces on the left, as many on the right
 	when := shortTime(c.date, now)
 	tick := "" // ✓ sent, ✓✓ read: like Telegram, by the time of a chat whose newest message is ours
 	if c.lastOut {
@@ -424,10 +429,11 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 	case c.muted:
 		name = ink(cMuted, name)
 	}
-	r1 := bar + " " + name + " " + tick + ink(cMuted, when)
-	r2 := bar + " " + ink(cMuted, fit(c.last, max(cw-ansi.StringWidth(badge), 1))) + badge
+	lead := bar + strings.Repeat(" ", listPad-1)
+	r1 := lead + name + " " + tick + ink(cMuted, when)
+	r2 := lead + ink(cMuted, fit(c.last, max(cw-ansi.StringWidth(badge), 1))) + badge
 	if c.typing != "" {
-		r2 = bar + " " + ink(cAccent, fit(c.typing, max(cw-ansi.StringWidth(badge), 1))) + badge
+		r2 = lead + ink(cAccent, fit(c.typing, max(cw-ansi.StringWidth(badge), 1))) + badge
 	}
 	return []string{paint(r1, w, cFg, bg), paint(r2, w, cFg, bg), paint("", w, cFg, cPanel)}
 }
@@ -465,19 +471,20 @@ func (m model) listHead(w int) []string {
 	if m.searching {
 		field = cWarm
 	}
-	iw := max(w-4, 4) // 2 columns of margin on each side
+	iw := max(w-2*listPad, 4)
+	pad := strings.Repeat(" ", listPad)
 	edge := func(ch string) string {
-		return paint("  "+ink(field, strings.Repeat(ch, iw)), w, cFg, cPanel)
+		return paint(pad+ink(field, strings.Repeat(ch, iw)), w, cFg, cPanel)
 	}
 	hint := keyCap("ctrl+k")
 	// two cells of padding on each side: one space plus the input's prompt on the left, two after the key
 	in := paint(" "+m.search.View(), iw-ansi.StringWidth(hint)-2, cFg, field) + paint(hint+"  ", ansi.StringWidth(hint)+2, cFg, field)
 	return []string{
 		paint("", w, cFg, cPanel),
-		paint("  "+inkB(cAccent, "Bonagram"), w, cFg, cPanel),
-		paint("  "+ink(cMuted, sub), w, cFg, cPanel),
+		paint(pad+inkB(cAccent, "Bonagram"), w, cFg, cPanel),
+		paint(pad+ink(cMuted, sub), w, cFg, cPanel),
 		edge("▄"),
-		paint("  "+in, w, cFg, cPanel),
+		paint(pad+in, w, cFg, cPanel),
 		edge("▀"),
 	}
 }
@@ -652,7 +659,7 @@ func (m model) View() string {
 		if len(m.folders) > 0 {
 			tabs, _ = m.folderTabs(side)
 		}
-		left = append(m.listHead(side), paint(tabs, side, cFg, cPanel))
+		left = append(m.listHead(side), paint(tabs, side, cFg, cPanel), paint("", side, cFg, cPanel))
 		vis := m.visible()
 		for p := m.top; p < len(vis) && len(left) < bodyH; p++ {
 			c := m.chatAt(vis[p])
@@ -709,8 +716,11 @@ func (m model) View() string {
 		if len(ps) > 1 {
 			label = fmt.Sprintf("Ghim %d/%d", at+1, len(ps))
 		}
-		band := ink(cAccent, "▌"+label) + "  " + ink(cMuted, cut(ps[at].text, rw-8-ansi.StringWidth(label)))
-		right = append(right, paint("  "+paint(band, rw-4, cFg, cPanel), rw, cFg, cSurface))
+		band := "  " + inkB(cAccent, label) + "  " + ink(cMuted, cut(ps[at].text, rw-10-ansi.StringWidth(label)))
+		edge := func(ch string) string {
+			return paint("  "+ink(cPanel, strings.Repeat(ch, max(rw-4, 0))), rw, cFg, cSurface)
+		}
+		right = append(right, edge("▄"), paint("  "+paint(band, rw-4, cFg, cPanel), rw, cFg, cSurface), edge("▀"))
 	}
 	for i := 0; i < m.vp.Height; i++ { // the rows in view, straight from the content (viewport.View would
 		l := "" // run every row through lipgloss again, which was 40% of a frame)
@@ -727,7 +737,7 @@ func (m model) View() string {
 	case m.ms != nil:
 		setCursor(1, side+1+2+1+1+textWidth(m.ms.q.Value(), m.ms.q.Position(), m.ms.q.Width)) // divider, margin, padding, prompt
 	case m.searching:
-		setCursor(4, 2+1+1+textWidth(m.search.Value(), m.search.Position(), m.search.Width)) // margin, padding, prompt
+		setCursor(4, listPad+1+1+textWidth(m.search.Value(), m.search.Position(), m.search.Width)) // margin, padding, prompt
 	case m.in.Focused():
 		r, c := m.in.Cursor()
 		setCursor(len(right)-1-len(m.in.View())+r, side+1+2+1+1+c)

@@ -236,12 +236,13 @@ func (m *model) subMenu(title string, it []menuItem) {
 }
 
 const (
-	menuPad   = 2 // blank cells left and right inside the box
+	menuPad   = 3 // blank cells left and right inside the box
 	menuGap   = 4 // at least this much between a label and its key
 	reactSlot = 4 // cells per emoji in the reaction row
 )
 
-// head is the number of rows above the first item: a blank one, then the title or the reactions with a line.
+// head is the number of rows above the first item: a blank one, then the title or the reactions with a line
+// and a blank one under it.
 func (mn *ctxMenu) head() int {
 	h := 1
 	if mn.title != "" {
@@ -249,6 +250,9 @@ func (mn *ctxMenu) head() int {
 	}
 	if mn.reacts != nil {
 		h += 2
+	}
+	if h > 1 {
+		h++
 	}
 	return h
 }
@@ -437,6 +441,9 @@ func (m *model) overlayMenu(rows []string) {
 			b.WriteString(paint(" "+e, reactSlot, cFg, bg))
 		}
 		box = append(box, paint(b.String(), w, cFg, cBoost), line)
+	}
+	if len(box) > 1 {
+		box = append(box, blank)
 	}
 	for i, it := range mn.items {
 		if it.run == nil {

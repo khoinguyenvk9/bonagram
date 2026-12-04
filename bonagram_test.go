@@ -369,7 +369,7 @@ func TestCursorFollowsInput(t *testing.T) {
 	send(tea.WindowSizeMsg{Width: 100, Height: 24})
 	send(chatsMsg{chats: []chat{{key: "u1", title: "Đạt", peer: &tg.InputPeerUser{UserID: 1}}}})
 	mm.View()
-	if p := realCursor.Load(); p == nil || p.row != 4 || p.col != 4 { // empty search field (row 4): margin 2, padding, prompt
+	if p := realCursor.Load(); p == nil || p.row != 4 || p.col != listPad+2 { // empty search field (row 4): margin, padding, prompt
 		t.Fatalf("search cursor: %+v", p)
 	}
 	send(tea.KeyMsg{Type: tea.KeyCtrlN})

@@ -254,14 +254,14 @@ func TestFolders(t *testing.T) {
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	a.send(foldersMsg{list: []folder{{title: "Tất cả", all: true}, {title: "Bạn bè", include: map[string]bool{"u3": true}, exclude: map[string]bool{}}}})
 	m := a.m()
-	tabs := ansi.Strip(strings.Split(m.View(), "\n")[listY0-1])
+	tabs := ansi.Strip(strings.Split(m.View(), "\n")[tabsY])
 	if !strings.Contains(tabs, "Tất cả") || !strings.Contains(tabs, "Bạn bè") {
 		t.Fatalf("tabs row: %q", tabs)
 	}
 	frameOK(t, *m)
 	_, spans := m.folderTabs(m.side)
-	a.send(tea.MouseMsg{X: spans[1].x0, Y: listY0 - 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	a.send(tea.MouseMsg{X: spans[1].x0, Y: listY0 - 1, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+	a.send(tea.MouseMsg{X: spans[1].x0, Y: tabsY, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.send(tea.MouseMsg{X: spans[1].x0, Y: tabsY, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	m = a.m()
 	if m.folder != 1 || len(m.visible()) != 1 || m.chats[m.visible()[0]].key != "u3" {
 		t.Fatalf("click on Bạn bè: folder=%d visible=%v", m.folder, m.visible())
@@ -285,7 +285,7 @@ func TestFolders(t *testing.T) {
 func TestFolderTabsFollowUnread(t *testing.T) {
 	a := newActionModel(t)
 	a.send(foldersMsg{list: []folder{{title: "Tất cả", all: true}, {title: "Bạn bè", include: map[string]bool{"u3": true}, exclude: map[string]bool{}}}})
-	tabs := func() string { return ansi.Strip(strings.Split(a.m().View(), "\n")[listY0-1]) }
+	tabs := func() string { return ansi.Strip(strings.Split(a.m().View(), "\n")[tabsY]) }
 	if strings.Contains(tabs(), "Bạn bè 1") {
 		t.Fatal("nothing unread yet")
 	}
@@ -309,10 +309,10 @@ func TestFolderTabsScroll(t *testing.T) {
 	}
 	a.send(foldersMsg{list: list})
 	tabs := func() string { // the tab row of the list, without colours
-		return ansi.Strip(ansi.Truncate(strings.Split(a.m().View(), "\n")[listY0-1], a.m().side, ""))
+		return ansi.Strip(ansi.Truncate(strings.Split(a.m().View(), "\n")[tabsY], a.m().side, ""))
 	}
 	wheel := func(b tea.MouseButton) {
-		a.send(tea.MouseMsg{X: 5, Y: listY0 - 1, Action: tea.MouseActionPress, Button: b})
+		a.send(tea.MouseMsg{X: 5, Y: tabsY, Action: tea.MouseActionPress, Button: b})
 	}
 	if r := tabs(); !strings.HasSuffix(strings.TrimRight(r, " "), "›") || strings.HasPrefix(r, "‹") || !strings.Contains(r, "Tất cả") {
 		t.Fatalf("start: more on the right only: %q", r)
@@ -338,8 +338,8 @@ func TestFolderTabsScroll(t *testing.T) {
 	frameOK(t, *a.m())
 
 	// a click on ‹ scrolls back; the arrow does not change the folder
-	a.send(tea.MouseMsg{X: 0, Y: listY0 - 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	a.send(tea.MouseMsg{X: 0, Y: listY0 - 1, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+	a.send(tea.MouseMsg{X: 0, Y: tabsY, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.send(tea.MouseMsg{X: 0, Y: tabsY, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if a.m().tabOff != end-1 || a.m().folder != 0 {
 		t.Fatalf("click on ‹: off=%d folder=%d", a.m().tabOff, a.m().folder)
 	}
