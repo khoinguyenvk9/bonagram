@@ -270,7 +270,7 @@ func (m *model) onStatus(ev statusMsg) tea.Cmd {
 // typedCmd tells chat c that we are typing, at most every typingEvery (Telegram shows it for 6 s). Not in
 // Saved Messages or in channels, where nobody would see it.
 func (m *model) typedCmd(c *chat) tea.Cmd {
-	if m.api == nil || c == nil || c.peer == nil || c.key == m.selfKey || c.broadcast {
+	if m.cfg.ghost || m.api == nil || c == nil || c.peer == nil || c.key == m.selfKey || c.broadcast {
 		return nil
 	}
 	now := time.Now()
