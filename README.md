@@ -208,7 +208,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Open a chat:** click it, or `Ctrl+N` / `Ctrl+P` for the next / previous one, `Ctrl+G` for the next chat with unread messages.
 - **Folders:** your Telegram chat folders are tabs right above the list, with the number of unread chats; click one or press `Ctrl+L` for the next. When they do not all fit, `‹` / `›` mark the hidden ones: click an arrow or turn the wheel over the tabs to scroll them. A search looks through every chat whatever the folder. Folders changed on another device follow at once.
 - **In each row:** `✓` / `✓✓` beside the time when the newest message is yours (sent / read); *đang soạn tin…* (typing) in place of the last message while someone types, or what they do (recording audio, sending a photo…).
-- **Above the messages:** a person's online status next to their name (*đang hoạt động* = online now, *hoạt động 5 phút trước*…), or who is typing; in a forum group only the open topic's typing. While you type, the other side sees you typing (not in Saved Messages or channels).
+- **Above the messages:** a person's online status next to their name (*đang hoạt động* = online now, *hoạt động 5 phút trước*…), or who is typing; in a forum group only the open topic's typing. Others do not see you typing (see *Read state* below).
 - **Search chats:** `Ctrl+K` or click the search field. No need to type accents (`dat` finds `Đạt`); usernames match too. From 3 letters on, people, groups and channels **on Telegram** (by name or `@username`) are listed under the matches, marked *tìm trên Telegram* (found on Telegram): pick one to open it as a new chat and message someone who is not in your list yet.
 - **Right-click a chat:**
   - **Ghim lên đầu** (pin to top) / *Bỏ ghim chat* (unpin); a regular account can pin 5 chats.
@@ -229,7 +229,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Older messages:** scroll to the top (or `PgUp`) to load more, up to `BONAGRAM_MAX_MESSAGES`.
 - **Links** are blue, underlined on hover, opened by a click. A link hidden behind words gets its address written after them.
 - **Everything is drawn:** bold, italic, underline, strikethrough, spoilers, code, mentions, hashtags; reactions as small chips (yours in amber); service messages in words (someone joined, left, renamed the group, a call…). A bot that streams its answer by editing one message shows it live.
-- **Read state:** opening a chat marks it read, like the official apps. Reading on your phone lowers the counts here at once.
+- **Read state (private by default):** reading here tells nobody. The sender does not get ✓✓, others do not see you typing, and the app tells Telegram you are offline after each request, so you do not show as online. The unread count clears only in this app: your phone still shows those messages as unread, and they come back unread the next time bonagram starts. `BONAGRAM_GHOST=off` makes it behave like the official apps. Reading on your phone lowers the counts here at once.
 
 ### Writing and sending
 
@@ -380,6 +380,7 @@ BONAGRAM_FPS=60
 | `BONAGRAM_PREVIEW_COUNT` | `8` (0–50) | Only the newest N images of a chat get a thumbnail |
 | `BONAGRAM_IMAGES` | detected | `kitty`, `iterm`, `sixel` or `blocks`: force how images are drawn |
 | `BONAGRAM_FPS` | `60` (10–120) | Frame rate cap; lower uses less CPU but feels less smooth |
+| `BONAGRAM_GHOST` | on | `off` sends read marks, typing and online status like the official apps |
 | `BONAGRAM_ICONS` | on | `off` drops the menu icons (needed when the terminal font is not a Nerd Font: they show as boxes) |
 
 ## 💻 Terminals, tmux and clipboard

@@ -34,6 +34,7 @@ type config struct {
 	images                  string // "", "kitty" or "blocks": force how images are drawn
 	fps                     int    // renderer frame rate cap
 	icons                   bool   // Nerd Font icons in menus (BONAGRAM_ICONS=off for fonts without them)
+	ghost                   bool   // never tell others we read, type or are online (BONAGRAM_GHOST=off restores that)
 }
 
 type thumb struct {
@@ -169,6 +170,7 @@ type model struct {
 	archived map[string]bool
 	cur      string // key of the open chat
 	top      int    // first visible row of the chat list
+	wheel    int    // wheel steps over the list not yet turned into a chat (one chat per itemRows steps)
 	side     int    // chat list width as drawn (railW when folded)
 	sideWant int    // the width the user gave it (dragged, saved)
 	rail     bool   // the list is folded into initials (narrow window, or folded by the user)
@@ -321,6 +323,9 @@ func (m model) loadCmd(c chat, mk string) tea.Cmd {
 
 // readCmd marks the open chat (or forum topic) read up to message `upto`.
 func (m model) readCmd(c chat, upto int) tea.Cmd {
+	if m.cfg.ghost { // the badge is cleared here only: the server, and so the sender, still sees it unread
+		return nil
+	}
 	ctx, api, tp := m.ctx, m.api, 0
 	if c.forum {
 		tp = c.topic
@@ -331,16 +336,18 @@ func (m model) readCmd(c chat, upto int) tea.Cmd {
 	}
 }
 
-// reactReadCmd marks the reactions of chat c seen, locally and on the server.
+// reactReadCmd marks the reactions of chat c seen, locally and on the server. It asks even when c.reacts
+// is 0: reactions in private chats were seen left unread on the server (badge on the phone) with none
+// counted here, so opening a chat must not trust the local count.
 func (m *model) reactReadCmd(c *chat) tea.Cmd {
-	if c.reacts == 0 {
-		return nil
-	}
 	c.reacts = 0
 	for k := range m.heard { // seen: the same reaction given again later is news again
 		if strings.HasPrefix(k, c.key+"/") {
 			delete(m.heard, k)
 		}
+	}
+	if m.api == nil || c.peer == nil {
+		return nil
 	}
 	ctx, api, p := m.ctx, m.api, c.peer
 	return func() tea.Msg {
@@ -816,7 +823,10 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case tea.FocusMsg:
 		m.focused = true
 		if c := m.curChat(); c != nil {
-			cmd := m.reactReadCmd(c)
+			var cmd tea.Cmd
+			if c.reacts > 0 { // not on every focus: opening the chat already asked
+				cmd = m.reactReadCmd(c)
+			}
 			if m.unreadHere(c) > 0 {
 				up := lastID(m.lines())
 				m.clearUnread(c)
@@ -1694,7 +1704,14 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		if e.Button == tea.MouseButtonWheelUp {
 			step = -1
 		}
-		m.top = max(0, min(m.top+step, len(m.visible())-m.listRows()))
+		if m.wheel*step < 0 { // turned around: start counting again
+			m.wheel = 0
+		}
+		// terminals send one wheel step per row scrolled, so a chat moves after itemRows of them, not each
+		if m.wheel += step; m.wheel*step >= itemRows {
+			m.wheel = 0
+			m.top = max(0, min(m.top+step, len(m.visible())-m.listRows()))
+		}
 	case e.X < m.side:
 		if !press {
 			break

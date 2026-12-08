@@ -208,6 +208,7 @@ func loadConfig() config {
 		images:      get("BONAGRAM_IMAGES"),
 		fps:         num("BONAGRAM_FPS", 60, 10, 120),
 		icons:       get("BONAGRAM_ICONS") != "off",
+		ghost:       get("BONAGRAM_GHOST") != "off",
 	}
 }
 
@@ -365,10 +366,14 @@ func run(ctx context.Context) error {
 
 	// the manager fetches what was missed after a gap or a reconnect and hands updates to the dispatcher in order
 	gaps := updates.New(updates.Config{Handler: d})
-	client := telegram.NewClient(id, hash, telegram.Options{
+	opts := telegram.Options{
 		SessionStorage: &telegram.FileSessionStorage{Path: filepath.Join(configDir(), "session.json")},
 		UpdateHandler:  gaps,
-	})
+	}
+	if loadConfig().ghost {
+		opts.Middlewares = []telegram.Middleware{offlineAfter(time.Second)}
+	}
+	client := telegram.NewClient(id, hash, opts)
 	return client.Run(ctx, func(ctx context.Context) error {
 		if err := client.Auth().IfNecessary(ctx, auth.NewFlow(termAuth{}, auth.SendCodeOptions{})); err != nil {
 			return err

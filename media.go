@@ -81,7 +81,9 @@ func (o lockedOut) Write(b []byte) (int, error) {
 	// Autowrap is off while a frame is drawn: if the terminal measures some character wider than we did, the
 	// overflow is clipped instead of wrapping onto the next line and shifting (and overlapping) the rest of
 	// the screen. It is back on right after, so a crash can not leave the shell without it.
-	if _, err := o.f.Write(append(append([]byte("\x1b[?7l"), b...), takeDraw()+tail+"\x1b[?7h"...)); err != nil {
+	// ?2026 (synchronized output) makes the terminal show the frame whole: without it a scroll that rewrites
+	// every row (the chat list) was shown half old, half new, which looked laggy. Terminals without it ignore it.
+	if _, err := o.f.Write(append(append([]byte("\x1b[?2026h\x1b[?7l"), b...), takeDraw()+tail+"\x1b[?7h\x1b[?2026l"...)); err != nil {
 		return 0, err
 	}
 	return len(b), nil
