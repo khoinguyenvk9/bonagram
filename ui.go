@@ -170,6 +170,7 @@ type model struct {
 	archived map[string]bool
 	cur      string // key of the open chat
 	top      int    // first visible row of the chat list
+	wheel    int    // wheel steps over the list not yet turned into a chat (one chat per itemRows steps)
 	side     int    // chat list width as drawn (railW when folded)
 	sideWant int    // the width the user gave it (dragged, saved)
 	rail     bool   // the list is folded into initials (narrow window, or folded by the user)
@@ -1703,7 +1704,14 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		if e.Button == tea.MouseButtonWheelUp {
 			step = -1
 		}
-		m.top = max(0, min(m.top+step, len(m.visible())-m.listRows()))
+		if m.wheel*step < 0 { // turned around: start counting again
+			m.wheel = 0
+		}
+		// terminals send one wheel step per row scrolled, so a chat moves after itemRows of them, not each
+		if m.wheel += step; m.wheel*step >= itemRows {
+			m.wheel = 0
+			m.top = max(0, min(m.top+step, len(m.visible())-m.listRows()))
+		}
 	case e.X < m.side:
 		if !press {
 			break

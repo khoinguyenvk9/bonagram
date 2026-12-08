@@ -350,7 +350,7 @@ func TestRealCursor(t *testing.T) {
 	if n, err := o.Write([]byte("frame")); err != nil || n != 5 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
-	if got := read(); got != "\x1b[?7lframe\x1b[5;10H\x1b[?25h\x1b[?7h" {
+	if got := read(); got != "\x1b[?2026h\x1b[?7lframe\x1b[5;10H\x1b[?25h\x1b[?7h\x1b[?2026l" {
 		t.Fatalf("got %q", got)
 	}
 	f.Truncate(0)
@@ -358,7 +358,7 @@ func TestRealCursor(t *testing.T) {
 	setCursor(-1, 0)
 	o.Write([]byte("x"))
 	o.Write([]byte("\x1b[?1049l"))
-	if got := read(); got != "\x1b[?7lx\x1b[?25l\x1b[?7h\x1b[?1049l" {
+	if got := read(); got != "\x1b[?2026h\x1b[?7lx\x1b[?25l\x1b[?7h\x1b[?2026l\x1b[?1049l" {
 		t.Fatalf("hidden cursor / exit: %q", got)
 	}
 }
@@ -439,16 +439,22 @@ func TestSidebarWheel(t *testing.T) {
 	wheel := func(b tea.MouseButton) {
 		send(tea.MouseMsg{X: 5, Y: 10, Button: b, Action: tea.MouseActionPress})
 	}
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 4*itemRows; i++ {
 		wheel(tea.MouseButtonWheelDown)
 	}
 	if top := mm.(model).top; top != 4 {
-		t.Fatalf("wheel down should scroll the list by one chat each: top=%d", top)
+		t.Fatalf("wheel down should scroll the list by one chat per %d steps: top=%d", itemRows, top)
+	}
+	wheel(tea.MouseButtonWheelDown)
+	wheel(tea.MouseButtonWheelUp) // turning around drops the step counted the other way
+	wheel(tea.MouseButtonWheelUp)
+	if top := mm.(model).top; top != 4 {
+		t.Fatalf("a part of a chat's steps must not move the list: top=%d", top)
 	}
 	if v := ansi.Strip(mm.View()); strings.Contains(v, "Chat 0 ") || !strings.Contains(v, "Chat 4") {
 		t.Fatal("the list did not scroll")
 	}
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 10*itemRows; i++ {
 		wheel(tea.MouseButtonWheelUp)
 	}
 	if top := mm.(model).top; top != 0 {
