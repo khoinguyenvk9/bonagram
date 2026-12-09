@@ -36,12 +36,15 @@ func TestOfflineAfter(t *testing.T) {
 	}
 }
 
-// Ghost mode (the default) sends neither read marks nor typing.
-func TestGhostSendsNothing(t *testing.T) {
+// Ghost mode (the default) hides typing but still marks chats read.
+func TestGhostHidesTypingOnly(t *testing.T) {
 	m := model{cfg: config{ghost: true}, api: &tg.Client{}}
 	c := &chat{key: "u1", peer: &tg.InputPeerUser{UserID: 1}}
-	if m.readCmd(*c, 5) != nil || m.typedCmd(c) != nil {
-		t.Fatal("ghost mode must not send read marks or typing")
+	if m.typedCmd(c) != nil {
+		t.Fatal("ghost mode must not send typing")
+	}
+	if m.readCmd(*c, 5) == nil {
+		t.Fatal("ghost mode must still mark the chat read")
 	}
 }
 
