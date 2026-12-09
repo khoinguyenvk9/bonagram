@@ -227,7 +227,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Tin cũ hơn:** cuộn lên đầu (hoặc `PgUp`) để tải thêm, tối đa `BONAGRAM_MAX_MESSAGES` tin.
 - **Link** màu xanh, rê chuột thì gạch chân, click để mở. Link ẩn sau chữ được ghi kèm địa chỉ.
 - **Hiển thị đầy đủ:** chữ đậm, nghiêng, gạch chân, gạch ngang, chữ ẩn, code, mention, hashtag; reaction thành các ô nhỏ (của bạn tô màu hổ phách); tin hệ thống viết thành chữ (ai tham gia, rời nhóm, đổi tên nhóm, cuộc gọi…). Câu trả lời bot gửi dần (sửa dần một tin) hiện trực tiếp.
-- **Đã đọc (mặc định là kín):** đọc trong app không báo cho ai. Người gửi không thấy ✓✓, người khác không thấy bạn đang soạn tin, và sau mỗi request app báo với Telegram là bạn offline, nên bạn không hiện online. Số chưa đọc chỉ mất trong app này: trên điện thoại các tin đó vẫn là chưa đọc, và lần mở bonagram sau chúng lại hiện là chưa đọc. Đặt `BONAGRAM_GHOST=off` để app chạy như app chính thức. Đọc trên điện thoại thì số chưa đọc trong app giảm theo ngay.
+- **Đã đọc và riêng tư:** mở chat là chat đó được đánh dấu đã đọc, cả trong app lẫn trên các thiết bị khác (người gửi thấy ✓✓). Mặc định người khác không thấy bạn đang soạn tin, và sau mỗi request app báo với Telegram là bạn offline, nên bạn không hiện online. Đặt `BONAGRAM_GHOST=off` để hiện cả hai như app chính thức. Đọc trên điện thoại thì số chưa đọc trong app giảm theo ngay.
 
 ### Soạn và gửi
 
@@ -378,7 +378,7 @@ BONAGRAM_FPS=60
 | `BONAGRAM_PREVIEW_COUNT` | `8` (0–50) | Chỉ N ảnh mới nhất của chat có ảnh nhỏ |
 | `BONAGRAM_IMAGES` | tự nhận | `kitty`, `iterm`, `sixel` hoặc `blocks`: ép cách vẽ ảnh |
 | `BONAGRAM_FPS` | `60` (10–120) | Khung hình tối đa mỗi giây; thấp hơn thì tốn ít CPU hơn nhưng kém mượt |
-| `BONAGRAM_GHOST` | bật | `off` để gửi trạng thái đã đọc, đang soạn tin và online như app chính thức |
+| `BONAGRAM_GHOST` | bật | `off` để gửi trạng thái đang soạn tin và online như app chính thức (đã đọc thì luôn gửi) |
 | `BONAGRAM_ICONS` | bật | `off` để bỏ biểu tượng trong menu (khi font của terminal không phải Nerd Font: biểu tượng hiện thành ô vuông) |
 
 ## 💻 Terminal, tmux và clipboard

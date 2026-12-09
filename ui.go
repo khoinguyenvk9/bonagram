@@ -321,11 +321,9 @@ func (m model) loadCmd(c chat, mk string) tea.Cmd {
 	}
 }
 
-// readCmd marks the open chat (or forum topic) read up to message `upto`.
+// readCmd marks the open chat (or forum topic) read up to message `upto`, in ghost mode too: the user
+// wants read chats to stay read here and on the phone; ghost mode hides only typing and online status.
 func (m model) readCmd(c chat, upto int) tea.Cmd {
-	if m.cfg.ghost { // the badge is cleared here only: the server, and so the sender, still sees it unread
-		return nil
-	}
 	ctx, api, tp := m.ctx, m.api, 0
 	if c.forum {
 		tp = c.topic
