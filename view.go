@@ -233,7 +233,7 @@ func (m *model) render() {
 			bubble = min(bubble, cw)
 		}
 		if len(l.reacts) > 0 {
-			block = append(block, "", reactionLine(l.reacts, bw))
+			block = append(block, reactionLine(l.reacts, bw))
 		}
 		if l.out && (i+1 == len(ls) || !followUp(ls[i+1], &ls[i])) { // the time and ✓✓ under the last of a run
 			block = append(block, when+m.ticks(ls, runStart))
