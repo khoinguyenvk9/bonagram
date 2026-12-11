@@ -176,8 +176,10 @@ func (m *model) msKey(k tea.KeyMsg) tea.Cmd {
 			if c.forum {
 				tp = c.topic
 			}
+			jr, self := m.jr, m.selfKey
 			return func() tea.Msg {
 				ls, err := loadAround(ctx, api, p, tp, l.id)
+				ls = jr.around(key, self, tp, ls)
 				return aroundMsg{mk: mk, key: key, id: l.id, lines: ls, err: err}
 			}
 		}

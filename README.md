@@ -229,6 +229,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Older messages:** scroll to the top (or `PgUp`) to load more, up to `BONAGRAM_MAX_MESSAGES`.
 - **Links** are blue, underlined on hover, opened by a click. A link hidden behind words gets its address written after them.
 - **Everything is drawn:** bold, italic, underline, strikethrough, spoilers, code, mentions, hashtags; reactions as small chips (yours in amber); service messages in words (someone joined, left, renamed the group, a call…). A bot that streams its answer by editing one message shows it live.
+- **Edited and deleted messages:** an edited message says *đã sửa* (edited) after its time; right-click › *Xem bản gốc* (show original) shows, and a click copies, what it said first. A message someone deleted stays where it was, dimmed and marked *đã xoá* (deleted), even after a restart. Telegram keeps neither the original nor deleted messages, so the app keeps its own journal (see [Message journal](#message-journal)); only what it saw while running can be shown.
 - **Read state and privacy:** opening a chat marks it read, here and on your other devices (the sender gets ✓✓). By default others do not see you typing, and the app tells Telegram you are offline after each request, so you do not show as online. `BONAGRAM_GHOST=off` shows both like the official apps. Reading on your phone lowers the counts here at once.
 
 ### Writing and sending
@@ -381,7 +382,22 @@ BONAGRAM_FPS=60
 | `BONAGRAM_IMAGES` | detected | `kitty`, `iterm`, `sixel` or `blocks`: force how images are drawn |
 | `BONAGRAM_FPS` | `60` (10–120) | Frame rate cap; lower uses less CPU but feels less smooth |
 | `BONAGRAM_GHOST` | on | `off` sends typing and online status like the official apps (read marks are always sent) |
+| `BONAGRAM_KEEP` | `7` (0–365) | Days the [message journal](#message-journal) keeps others' messages; `0` turns it off |
 | `BONAGRAM_ICONS` | on | `off` drops the menu icons (needed when the terminal font is not a Nerd Font: they show as boxes) |
+
+### Message journal
+
+To show originals of edited messages and messages deleted by others, the app writes the **text** of the messages others send (caption plus a label such as `[file] a.pdf · 2.3 MB`; never file contents, never your own messages, nothing from Saved Messages) to `~/.config/bonagram/history.jsonl` as they arrive or load. Only messages from the last `BONAGRAM_KEEP` days are written. At every start, records older than that are removed, then the oldest ones until the file is under 10 MB (about 0.5 MB a day for 2,000 messages). A message edited or deleted while the app was closed, and never seen before, cannot be shown.
+
+**Keeping something for good:** `~/.config/bonagram/history-keep.jsonl` is never pruned.
+- One message: right-click it › *Giữ mãi* (keep forever). Works on deleted messages too.
+- A whole stretch: both files are JSON lines, one message per line (`k` chat, `id`, `t` Unix time, `f` sender, `x` text; `"d":true` lines mark a deletion). Copy the lines you want while the app is closed, for example everything from one sender:
+
+  ```bash
+  cd ~/.config/bonagram && grep '"f":"Đạt"' history.jsonl >> history-keep.jsonl
+  ```
+  or one chat (find its key `k` with `grep` on a word of a message first): `grep '"k":"u12345"' history.jsonl >> history-keep.jsonl`.
+- To forget everything: delete both files (or set `BONAGRAM_KEEP=0` and delete them).
 
 ## 💻 Terminals, tmux and clipboard
 
@@ -410,6 +426,7 @@ set -g mouse on
 - The app talks to Telegram's servers only and sends data nowhere else.
 - Names and text from Telegram are stripped of control characters before they are shown, so a sender cannot inject commands into your terminal.
 - Downloaded files are never run.
+- `history.jsonl` and `history-keep.jsonl` (the [message journal](#message-journal)) hold the text of messages you received, unencrypted, with mode `600`. `BONAGRAM_KEEP=0` turns it off.
 
 ## 🆘 Troubleshooting
 
@@ -434,7 +451,7 @@ set -g mouse on
 
 **Not supported yet:** sending voice messages, stickers, GIFs; playing voice messages in the app; secret chats, calls, stories; viewing archived chats; proxies; several accounts at once (to switch, delete `session.json`).
 
-**Changes made on other devices** arrive live for new messages, edits, reactions and read state. These only show after reopening the chat or the app: pinning or unpinning messages or chats, muting, archived chats getting new messages. Messages deleted by others are **deliberately** kept on screen until the app restarts, so you can still read what was sent and then deleted.
+**Changes made on other devices** arrive live for new messages, edits, reactions and read state. These only show after reopening the chat or the app: pinning or unpinning messages or chats, muting, archived chats getting new messages. Messages deleted by others are **deliberately** kept, marked *đã xoá*, also after a restart through the [message journal](#message-journal).
 
 **What is loaded:** up to 1,000 chats; 40 messages when a chat opens, more when scrolling up, up to `BONAGRAM_MAX_MESSAGES` (5,000 at most); up to 100 topics per forum group; 20 pinned messages per chat.
 

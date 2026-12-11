@@ -209,6 +209,7 @@ func loadConfig() config {
 		fps:         num("BONAGRAM_FPS", 60, 10, 120),
 		icons:       get("BONAGRAM_ICONS") != "off",
 		ghost:       get("BONAGRAM_GHOST") != "off",
+		keepDays:    num("BONAGRAM_KEEP", 7, 0, 365),
 	}
 }
 
@@ -333,6 +334,15 @@ func run(ctx context.Context) error {
 		push(toNewMsg(e, u.Message))
 		return nil
 	})
+	// deleted messages are only marked: the journal keeps what they said (journal.go)
+	d.OnDeleteMessages(func(_ context.Context, _ tg.Entities, u *tg.UpdateDeleteMessages) error {
+		push(delMsg{ids: u.Messages})
+		return nil
+	})
+	d.OnDeleteChannelMessages(func(_ context.Context, _ tg.Entities, u *tg.UpdateDeleteChannelMessages) error {
+		push(delMsg{key: peerKey(&tg.PeerChannel{ChannelID: u.ChannelID}), ids: u.Messages})
+		return nil
+	})
 	// we read messages on another device: the unread count follows
 	d.OnReadHistoryInbox(func(_ context.Context, _ tg.Entities, u *tg.UpdateReadHistoryInbox) error {
 		if key := peerKey(u.Peer); key != "" {
@@ -400,6 +410,9 @@ func run(ctx context.Context) error {
 			_ = os.WriteFile(marker, nil, 0o600)
 		}
 		mdl.selfKey = "u" + strconv.FormatInt(self.ID, 10)
+		if mdl.jr, err = openJournal(configDir(), cfg.keepDays, time.Now); err != nil {
+			mdl.err = "không mở được nhật ký tin nhắn: " + err.Error()
+		}
 		mdl.track = func(ctx context.Context, ts []chanTrack) {
 			for _, t := range ts {
 				_ = gaps.TrackChannel(ctx, t.id, t.hash, t.pts) // errors only mean "not tracked": updates still arrive on next message

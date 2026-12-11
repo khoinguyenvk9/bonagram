@@ -205,8 +205,11 @@ func (m *model) render() {
 		var block []string
 		var pend []hitSpec
 		when := ink(cMuted, l.at.Format("15:04"))
+		tag := changeMark(l) // "đã sửa" / "đã xoá": after the time when there is one, else a row of its own
+		lastOwn := l.out && (i+1 == len(ls) || !followUp(ls[i+1], &ls[i]))
 		if head && !l.out {
-			h := inkB(nameColour(l.from), l.from) + "  " + when
+			h := inkB(nameColour(l.from), l.from) + "  " + when + tag
+			tag = ""
 			if l.mentioned {
 				h += "  " + chip(cAccent, cWarm, " @bạn ", false)
 			}
@@ -217,7 +220,15 @@ func (m *model) render() {
 			quoteIdx = len(block)
 			block = append(block, quote)
 		}
-		body, hs := m.cachedBody(l, bw, cw, cache)
+		var body []string
+		var hs []hitSpec
+		if l.gone { // what a deleted message said, dimmed: no formatting, links or cards
+			d := l
+			d.msg, d.segs, d.text = nil, nil, ink(cMuted, l.text)
+			body, hs = m.body(d, bw, cw)
+		} else {
+			body, hs = m.cachedBody(l, bw, cw, cache)
+		}
 		for _, h := range hs {
 			pend = append(pend, hitSpec{len(block) + h.idx, h.w, h.text})
 		}
@@ -235,8 +246,11 @@ func (m *model) render() {
 		if len(l.reacts) > 0 {
 			block = append(block, reactionLine(l.reacts, bw))
 		}
-		if l.out && (i+1 == len(ls) || !followUp(ls[i+1], &ls[i])) { // the time and ✓✓ under the last of a run
-			block = append(block, when+m.ticks(ls, runStart))
+		switch {
+		case lastOwn: // the time and ✓✓ under the last of a run
+			block = append(block, when+m.ticks(ls, runStart)+tag)
+		case tag != "":
+			block = append(block, strings.TrimLeft(tag, " "))
 		}
 
 		sel := m.browse && i == m.bsel
@@ -284,6 +298,17 @@ func (m *model) render() {
 	if stick {
 		m.vp.GotoBottom()
 	}
+}
+
+// changeMark labels a message that was deleted or edited (Telegram hides the label of some bot edits: EditHide).
+func changeMark(l line) string {
+	switch {
+	case l.gone:
+		return "  " + ink(cErr, "đã xoá")
+	case l.msg != nil && l.msg.EditDate != 0 && !l.msg.EditHide:
+		return "  " + ink(cMuted, "đã sửa")
+	}
+	return ""
 }
 
 func sameDay(a, b time.Time) bool {

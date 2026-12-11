@@ -108,8 +108,10 @@ func (m *model) jumpTo(id int) tea.Cmd {
 	if c.forum {
 		tp = c.topic
 	}
+	jr, self := m.jr, m.selfKey
 	return func() tea.Msg {
 		ls, err := loadAround(ctx, api, peer, tp, id)
+		ls = jr.around(key, self, tp, ls)
 		return aroundMsg{mk: mk, key: key, id: id, lines: ls, err: err, jump: true}
 	}
 }
