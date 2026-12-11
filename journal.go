@@ -123,6 +123,13 @@ func openJournal(dir string, days int, now func() time.Time) (*journal, error) {
 	return j, nil
 }
 
+// close releases the file (Windows cannot replace a file that is open, as the next openJournal does).
+func (j *journal) close() {
+	if j != nil {
+		_ = j.f.Close()
+	}
+}
+
 func (j *journal) path() string { return filepath.Join(j.dir, "history.jsonl") }
 
 // eachLine calls fn with every record of a JSON-lines file, its offset and its raw bytes (newline included).

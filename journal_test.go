@@ -48,6 +48,7 @@ func TestJournal(t *testing.T) {
 	if err := j.keepMsg("u1", 10); err != nil || j.canKeep("u1", 10) {
 		t.Fatal("keep failed")
 	}
+	j.close()
 
 	// a week later: the history is pruned, the kept message stays and still knows its original
 	now = now.AddDate(0, 0, 8)
@@ -55,6 +56,7 @@ func TestJournal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer j2.close()
 	if len(j2.seen) != 1 || len(j2.gone) != 0 {
 		t.Fatalf("after prune: seen %v gone %v", j2.seen, j2.gone)
 	}
@@ -65,6 +67,7 @@ func TestJournal(t *testing.T) {
 	// next day (before pruning): the deleted message comes back between loaded ones
 	now = time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
 	j3, _ := openJournal(t.TempDir(), 7, clock)
+	defer j3.close()
 	j3.loaded("u1", "", 0, []line{{id: 20, text: "a", at: now}, {id: 21, text: "b", at: now}, {id: 22, text: "c", at: now}}, 0, math.MaxInt)
 	j3.deleted("", []int{21})
 	got := j3.loaded("u1", "", 0, []line{{id: 20, text: "a", at: now}, {id: 22, text: "c", at: now}}, 20, math.MaxInt)
@@ -112,6 +115,7 @@ func TestDeletedAndEditedMarks(t *testing.T) {
 func TestJournalMenu(t *testing.T) {
 	m := newTestModel(t)
 	m.jr, _ = openJournal(t.TempDir(), 7, time.Now)
+	t.Cleanup(m.jr.close)
 	m.chats, m.cur = []chat{{key: "u1", title: "Đạt", peer: &tg.InputPeerUser{UserID: 1}}}, "u1"
 	m.jr.loaded("u1", "", 0, []line{{id: 5, from: "Đạt", text: "bản đầu", at: time.Now()}}, 0, 0)
 	labels := func(it []menuItem) string {
