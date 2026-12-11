@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -80,7 +81,7 @@ func TestJournal(t *testing.T) {
 	if j, err := openJournal(dir, 0, clock); j != nil || err != nil {
 		t.Fatal("BONAGRAM_KEEP=0 turns it off")
 	}
-	if fi, _ := os.Stat(filepath.Join(dir, "history.jsonl")); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(dir, "history.jsonl")); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 { // no Unix modes there
 		t.Fatal("history must be private")
 	}
 }
