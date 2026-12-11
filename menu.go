@@ -63,6 +63,10 @@ func (m *model) menuFor(l line) []menuItem {
 	key := func(s string) func(*model) tea.Cmd { // the browse-mode key s, on this message
 		return func(m *model) tea.Cmd { cmd, _ := m.actionKey(s, l); return cmd }
 	}
+	if l.gone { // Telegram no longer has it: only what is kept here can be used
+		return append([]menuItem{{icon: icCopy, label: "Chép tin", hint: "C", run: func(m *model) tea.Cmd { return m.copyFrom(l) }}},
+			m.journalItems(c.key, l)...)
+	}
 	it := []menuItem{{icon: icReply, label: "Trả lời", hint: "^R", run: func(m *model) tea.Cmd { m.setReply(&l); return nil }}}
 	if _, p := photoOf(l.msg); p {
 		it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
@@ -83,6 +87,7 @@ func (m *model) menuFor(l line) []menuItem {
 	if l.id != 0 {
 		it = append(it, m.pinItem(*c, l), menuItem{icon: icForward, label: "Chuyển tiếp", hint: "F", run: key("f")})
 	}
+	it = append(it, m.journalItems(c.key, l)...)
 	if m.mine(l, c) && l.id != 0 {
 		it = append(it,
 			menuItem{icon: icEdit, label: "Sửa", hint: "E", run: key("e")},
@@ -93,6 +98,40 @@ func (m *model) menuFor(l line) []menuItem {
 				})
 				return nil
 			}})
+	}
+	return it
+}
+
+// journalItems: "Xem bản gốc" for an edited message whose first text the journal has, and "Giữ mãi" for a
+// recorded message, which copies it to the file that is never pruned (journal.go).
+func (m *model) journalItems(key string, l line) []menuItem {
+	var it []menuItem
+	if o, ok := m.jr.orig(key, l); ok {
+		it = append(it, menuItem{icon: icEdit, label: "Xem bản gốc", hint: "›", run: func(m *model) tea.Cmd {
+			m.subMenu("Bản gốc · bấm để chép", origRows(o, func(m *model) tea.Cmd { return copyCmd(o, "bản gốc") }))
+			return nil
+		}})
+	}
+	if m.jr.canKeep(key, l.id) {
+		it = append(it, menuItem{icon: icPin, label: "Giữ mãi", run: func(m *model) tea.Cmd {
+			if err := m.jr.keepMsg(key, l.id); err != nil {
+				return m.toastCmd("Không giữ được: " + err.Error())
+			}
+			return m.toastCmd("Đã giữ: tin này không bị dọn nữa")
+		}})
+	}
+	return it
+}
+
+// origRows wraps an original text into menu rows (at most 12, then "…"); any row runs copy.
+func origRows(text string, copy func(*model) tea.Cmd) []menuItem {
+	var it []menuItem
+	for _, r := range strings.Split(ansi.Wrap(text, 48, ""), "\n") {
+		if len(it) == 12 {
+			it = append(it, menuItem{label: "…", run: copy})
+			break
+		}
+		it = append(it, menuItem{label: strings.TrimSpace(r), run: copy})
 	}
 	return it
 }

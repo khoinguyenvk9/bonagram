@@ -227,6 +227,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Tin cũ hơn:** cuộn lên đầu (hoặc `PgUp`) để tải thêm, tối đa `BONAGRAM_MAX_MESSAGES` tin.
 - **Link** màu xanh, rê chuột thì gạch chân, click để mở. Link ẩn sau chữ được ghi kèm địa chỉ.
 - **Hiển thị đầy đủ:** chữ đậm, nghiêng, gạch chân, gạch ngang, chữ ẩn, code, mention, hashtag; reaction thành các ô nhỏ (của bạn tô màu hổ phách); tin hệ thống viết thành chữ (ai tham gia, rời nhóm, đổi tên nhóm, cuộc gọi…). Câu trả lời bot gửi dần (sửa dần một tin) hiện trực tiếp.
+- **Tin bị sửa và bị xoá:** tin đã sửa có chữ *đã sửa* sau giờ gửi; chuột phải › *Xem bản gốc* để xem nội dung lúc đầu (click để chép). Tin bị người khác xoá vẫn nằm ở chỗ cũ, chữ mờ, có nhãn *đã xoá*, kể cả sau khi mở lại app. Telegram không giữ bản gốc lẫn tin đã xoá, nên app tự ghi nhật ký (xem [Nhật ký tin nhắn](#nhật-ký-tin-nhắn)); chỉ hiện được những gì app đã thấy lúc đang chạy.
 - **Đã đọc và riêng tư:** mở chat là chat đó được đánh dấu đã đọc, cả trong app lẫn trên các thiết bị khác (người gửi thấy ✓✓). Mặc định người khác không thấy bạn đang soạn tin, và sau mỗi request app báo với Telegram là bạn offline, nên bạn không hiện online. Đặt `BONAGRAM_GHOST=off` để hiện cả hai như app chính thức. Đọc trên điện thoại thì số chưa đọc trong app giảm theo ngay.
 
 ### Soạn và gửi
@@ -378,8 +379,23 @@ BONAGRAM_FPS=60
 | `BONAGRAM_PREVIEW_COUNT` | `8` (0–50) | Chỉ N ảnh mới nhất của chat có ảnh nhỏ |
 | `BONAGRAM_IMAGES` | tự nhận | `kitty`, `iterm`, `sixel` hoặc `blocks`: ép cách vẽ ảnh |
 | `BONAGRAM_FPS` | `60` (10–120) | Khung hình tối đa mỗi giây; thấp hơn thì tốn ít CPU hơn nhưng kém mượt |
+| `BONAGRAM_KEEP` | `7` (0–365) | Số ngày [nhật ký tin nhắn](#nhật-ký-tin-nhắn) giữ tin của người khác; `0` để tắt |
 | `BONAGRAM_GHOST` | bật | `off` để gửi trạng thái đang soạn tin và online như app chính thức (đã đọc thì luôn gửi) |
 | `BONAGRAM_ICONS` | bật | `off` để bỏ biểu tượng trong menu (khi font của terminal không phải Nerd Font: biểu tượng hiện thành ô vuông) |
+
+### Nhật ký tin nhắn
+
+Để xem được bản gốc của tin đã sửa và tin bị người khác xoá, app ghi **phần chữ** của tin người khác gửi (chú thích và nhãn như `[file] a.pdf · 2.3 MB`; không ghi nội dung tệp, không ghi tin của bạn, không ghi Saved Messages) vào `~/.config/bonagram/history.jsonl` khi tin tới hoặc được tải. Chỉ ghi tin trong `BONAGRAM_KEEP` ngày gần nhất. Mỗi lần mở app, bản ghi cũ hơn số ngày đó bị xoá, rồi xoá tiếp từ cũ nhất cho tới khi file dưới 10 MB (khoảng 0,5 MB mỗi ngày nếu nhận 2.000 tin). Tin bị sửa hoặc xoá lúc app đang tắt mà app chưa từng thấy thì không hiện được.
+
+**Giữ lại vĩnh viễn:** `~/.config/bonagram/history-keep.jsonl` không bao giờ bị dọn.
+- Một tin: chuột phải vào tin › *Giữ mãi*. Dùng được cả với tin đã bị xoá.
+- Cả một đoạn: hai file đều là JSON lines, mỗi dòng một tin (`k` chat, `id`, `t` giờ Unix, `f` người gửi, `x` nội dung; dòng có `"d":true` đánh dấu tin đã bị xoá). Tắt app rồi chép những dòng muốn giữ, ví dụ mọi tin của một người:
+
+  ```bash
+  cd ~/.config/bonagram && grep '"f":"Đạt"' history.jsonl >> history-keep.jsonl
+  ```
+  hoặc cả một chat (tìm mã chat `k` trước bằng `grep` một chữ trong tin): `grep '"k":"u12345"' history.jsonl >> history-keep.jsonl`.
+- Xoá sạch: xoá cả hai file (hoặc đặt `BONAGRAM_KEEP=0` rồi xoá).
 
 ## 💻 Terminal, tmux và clipboard
 
@@ -408,6 +424,7 @@ set -g mouse on
 - App chỉ nói chuyện với server Telegram, không gửi dữ liệu đi nơi khác.
 - Tên và nội dung nhận từ Telegram được lọc ký tự điều khiển trước khi hiển thị, nên người gửi không chèn được lệnh vào terminal của bạn.
 - Tệp tải về không bao giờ được tự chạy.
+- `history.jsonl` và `history-keep.jsonl` ([nhật ký tin nhắn](#nhật-ký-tin-nhắn)) chứa nội dung tin bạn nhận, không mã hoá, quyền `600`. `BONAGRAM_KEEP=0` để tắt.
 
 ## 🆘 Xử lý sự cố
 
@@ -432,7 +449,7 @@ set -g mouse on
 
 **Chưa hỗ trợ:** gửi tin thoại, sticker, GIF; phát tin thoại trong app; chat bí mật (secret chat), cuộc gọi, story; xem chat lưu trữ; proxy; nhiều tài khoản cùng lúc (đổi tài khoản: xoá `session.json`).
 
-**Thay đổi làm trên máy khác** được cập nhật trực tiếp với tin mới, tin bị sửa, reaction và trạng thái đã đọc. Riêng các thay đổi sau chỉ hiện khi mở lại chat hoặc app: ghim/bỏ ghim tin hay chat, tắt thông báo, chat lưu trữ có tin mới. Tin bị người khác xoá **cố ý** vẫn được giữ trên màn hình tới khi mở lại app, để bạn đọc được tin đã gửi rồi xoá.
+**Thay đổi làm trên máy khác** được cập nhật trực tiếp với tin mới, tin bị sửa, reaction và trạng thái đã đọc. Riêng các thay đổi sau chỉ hiện khi mở lại chat hoặc app: ghim/bỏ ghim tin hay chat, tắt thông báo, chat lưu trữ có tin mới. Tin bị người khác xoá **cố ý** vẫn được giữ, có nhãn *đã xoá*, kể cả sau khi mở lại app nhờ [nhật ký tin nhắn](#nhật-ký-tin-nhắn).
 
 **Dữ liệu được tải:** tối đa 1.000 chat; mỗi lần mở chat 40 tin gần nhất, cuộn lên tải thêm tới `BONAGRAM_MAX_MESSAGES` (tối đa 5.000); tối đa 100 topic mỗi nhóm forum; 20 tin ghim mỗi chat.
 

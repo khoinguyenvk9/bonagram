@@ -96,6 +96,7 @@ var helpDoc = []helpSection{
 	{"Chuột", [][2]string{
 		{"Click", "Mở chat, chọn topic, chọn tin (rồi e/d/r/f/o), [copy] của code"},
 		{"Chuột phải vào tin", "Reaction 1 click (hoặc 1…7), trả lời, ghim, xoá…"},
+		{"Chuột phải › Bản gốc", "Xem tin trước khi sửa; Giữ mãi: không bị dọn"},
 		{"Chuột phải vào chat", "Ghim chat, tắt thông báo, xoá chat / rời nhóm"},
 		{"Cuộn", "Cuộn danh sách chat hoặc tin; lên đầu thì tải tin cũ"},
 		{"Kéo thanh dọc", "Đổi độ rộng; kéo hẳn sang trái để thu gọn"},

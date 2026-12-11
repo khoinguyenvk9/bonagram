@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -35,6 +36,7 @@ type config struct {
 	fps                     int    // renderer frame rate cap
 	icons                   bool   // Nerd Font icons in menus (BONAGRAM_ICONS=off for fonts without them)
 	ghost                   bool   // never tell others we read, type or are online (BONAGRAM_GHOST=off restores that)
+	keepDays                int    // days of others' messages kept in the journal (BONAGRAM_KEEP; 0 = no journal)
 }
 
 type thumb struct {
@@ -91,6 +93,11 @@ type (
 	editMsg struct {
 		key  string
 		line line
+	}
+	// delMsg: messages were deleted (key "" = private chats and basic groups, where ids are per account).
+	delMsg struct {
+		key string
+		ids []int
 	}
 	viewMsg  struct{ v viewer }
 	toastMsg struct{ text string }
@@ -151,6 +158,7 @@ type (
 type model struct {
 	ctx      context.Context
 	api      *tg.Client
+	jr       *journal // others' messages as first seen, and deletions (journal.go); nil when off
 	events   <-chan tea.Msg
 	cfg      config
 	track    func(context.Context, []chanTrack) // registers channels with the updates manager (may be nil)
@@ -315,8 +323,12 @@ func (m model) loadCmd(c chat, mk string) tea.Cmd {
 	if c.forum {
 		tp = c.topic
 	}
+	jr, self := m.jr, m.selfKey
 	return func() tea.Msg {
 		ls, more, err := loadMessages(ctx, api, c.peer, tp, 0, page)
+		if err == nil && len(ls) > 0 {
+			ls = jr.loaded(c.key, self, tp, ls, lowest(ls, more), math.MaxInt)
+		}
 		return histMsg{mk, c.key, ls, more, err}
 	}
 }
@@ -1038,6 +1050,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		return m.onReactors(msg)
 	case editMsg:
 		return m.onEdit(msg)
+	case delMsg:
+		return m.onDel(msg)
 	case renderTick:
 		m.redraw = false
 		m.render()
@@ -1196,6 +1210,7 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 			cmds = append(cmds, m.topicsCmd(c))
 		}
 	}
+	m.jr.loaded(c.key, m.selfKey, 0, []line{l}, 0, 0) // recorded even when the chat is not open
 	mk := mkFor(&c, l.topic)
 	if _, ok := m.msgs[mk]; ok && !m.detached[mk] {
 		m.msgs[mk] = addLine(m.msgs[mk], l)
@@ -2010,8 +2025,12 @@ func (m *model) olderCmd() tea.Cmd {
 	if c.forum {
 		tp = c.topic
 	}
+	jr, self, key := m.jr, m.selfKey, c.key
 	return func() tea.Msg {
 		ls, more, err := loadMessages(ctx, api, p, tp, oldest, n)
+		if err == nil && len(ls) > 0 {
+			ls = jr.loaded(key, self, tp, ls, lowest(ls, more), oldest)
+		}
 		return olderMsg{mk, ls, more, err}
 	}
 }
@@ -2132,6 +2151,39 @@ func (m *model) onEdit(ev editMsg) tea.Cmd {
 		cmds = append(cmds, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return renderTick{} }))
 	}
 	return tea.Batch(cmds...)
+}
+
+// onDel marks deleted messages wherever they are cached; they stay on screen, drawn as deleted. Our own
+// deletions are already gone from the cache, so they are not affected.
+func (m *model) onDel(ev delMsg) tea.Cmd {
+	m.jr.deleted(ev.key, ev.ids)
+	want := map[int]bool{}
+	for _, id := range ev.ids {
+		want[id] = true
+	}
+	shown, open := false, m.mk()
+	for mk, ls := range m.msgs {
+		if (ev.key != "" && mk != ev.key && !strings.HasPrefix(mk, ev.key+"#")) || (ev.key == "" && mk[0] == 'c') {
+			continue
+		}
+		for i := range ls {
+			if ls[i].id != 0 && want[ls[i].id] {
+				ls[i].gone, shown = true, shown || mk == open
+			}
+		}
+	}
+	if shown {
+		m.render()
+	}
+	return m.wait()
+}
+
+// lowest is the id below which a page says nothing: its first id, or 0 at the start of the chat.
+func lowest(ls []line, more bool) int {
+	if !more {
+		return 0
+	}
+	return ls[0].id
 }
 
 // nameOf finds the name of a sender (peer key) among the lines already loaded; "" when none has it.

@@ -69,6 +69,7 @@ type line struct {
 	segs      []seg       // code blocks / inline code of the text; nil when it has none
 	msg       *tg.Message // media lives here; nil for service messages and our own pending lines
 	event     bool        // a service message (someone joined, a title changed...): text says what happened
+	gone      bool        // deleted by its author: kept from the journal or from before the deletion (journal.go)
 }
 
 // reaction is one emoji with how many people used it; mine = you used it too.
