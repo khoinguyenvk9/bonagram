@@ -221,7 +221,7 @@ func (m *model) reactorsMenu(mk string, id int, list []reactor, total int, only 
 		it := menuItem{label: cut(r.name, 28), hint: r.emoji, run: func(*model) tea.Cmd { return nil }}
 		if r.peer != nil {
 			r := r
-			it.run = func(m *model) tea.Cmd { return m.openPeer(r) }
+			it.run = func(m *model) tea.Cmd { return m.openPeer(chat{key: r.key, title: r.name, peer: r.peer}) }
 		}
 		items = append(items, it)
 	}
@@ -240,11 +240,11 @@ func (m *model) reactorsMenu(mk string, id int, list []reactor, total int, only 
 	m.menu.wait = id
 }
 
-// openPeer opens the chat with someone from the list, adding it to the chat list when it is not there yet.
-func (m *model) openPeer(r reactor) tea.Cmd {
-	if i := m.index(r.key); i >= 0 {
+// openPeer opens chat c (someone who reacted, the author of a message), adding it to the list when it is not there yet.
+func (m *model) openPeer(c chat) tea.Cmd {
+	if i := m.index(c.key); i >= 0 {
 		return m.open(i)
 	}
-	m.found = append(m.found[:0], chat{key: r.key, title: r.name, peer: r.peer})
+	m.found = append(m.found[:0], c)
 	return m.open(len(m.chats))
 }
