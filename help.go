@@ -102,6 +102,7 @@ var helpDoc = []helpSection{
 		{"Kéo thanh dọc", "Đổi độ rộng; kéo hẳn sang trái để thu gọn"},
 		{"Click dòng Ghim", "Nhảy tới tin ghim (click tiếp: tin ghim cũ hơn)"},
 		{"Click trích dẫn", "Nhảy tới tin gốc được trả lời"},
+		{"Click tên người gửi", "Mở chat riêng với họ (cả trong menu chuột phải)"},
 		{"Click link", "Mở link (rê chuột: gạch chân; Cmd+click tuỳ terminal)"},
 		{"Kéo chuột", "Bôi đen chữ trong tin: thả chuột là tự chép"},
 	}},

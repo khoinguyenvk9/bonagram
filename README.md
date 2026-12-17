@@ -229,7 +229,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Older messages:** scroll to the top (or `PgUp`) to load more, up to `BONAGRAM_MAX_MESSAGES`.
 - **Links** are blue, underlined on hover, opened by a click. A link hidden behind words gets its address written after them.
 - **Everything is drawn:** bold, italic, underline, strikethrough, spoilers, code, mentions, hashtags; reactions as small chips (yours in amber); service messages in words (someone joined, left, renamed the group, a call…). A bot that streams its answer by editing one message shows it live.
-- **Edited and deleted messages:** an edited message says *đã sửa* (edited) after its time; right-click › *Xem bản gốc* (show original) shows, and a click copies, what it said first. A message someone deleted stays where it was, dimmed and marked *đã xoá* (deleted), even after a restart. Telegram keeps neither the original nor deleted messages, so the app keeps its own journal (see [Message journal](#message-journal)); only what it saw while running can be shown.
+- **Edited and deleted messages:** an edited message says *đã sửa* (edited) after its time; right-click › *Xem bản gốc* (show original) shows, and a click copies, what it said first. A message someone deleted stays where it was, dimmed and marked *đã xoá* (deleted), even after a restart. Telegram keeps neither the original nor deleted messages, so the app keeps its own journal (see [Message journal](#message-journal)); only what it saw while running can be shown. A deleted photo still opens with a click, `⏎` or right-click › *Xem ảnh* (view photo).
 - **Read state and privacy:** opening a chat marks it read, here and on your other devices (the sender gets ✓✓). By default others do not see you typing, and the app tells Telegram you are offline after each request, so you do not show as online. `BONAGRAM_GHOST=off` shows both like the official apps. Reading on your phone lowers the counts here at once.
 
 ### Writing and sending
@@ -266,6 +266,7 @@ Settings and the session live in `~/.config/bonagram/`:
 
 - The top row holds **7 quick reactions**: click one (or press `1`…`7`) to react at once; one you gave has its own background, click it again to take it back.
 - Below come the actions, each with an icon and its key: **Trả lời** (reply), **Xem ảnh / Tải tệp** (view photo / download file), **Chép** (copy), **Mở link / Chép link** (open / copy link), **Ghim** (pin), **Chuyển tiếp** (forward), **Sửa** (edit), **Xoá** (delete). Edit and delete only on your own messages.
+- **Nhắn riêng cho …** (message privately), on someone else's message in a group: opens the private chat with them. A click on the name above a message does the same. It works for people without a username, whom `Ctrl+K` cannot find.
 - **Ai đã thả react ›** (who reacted), on a message with reactions: each person with their emoji, rows on top to show one emoji only; click a person to open the chat with them. Nobody is told that you looked. In groups Telegram shows the list only for small groups (the entry is left out otherwise) and never in channels; at most 100 people are fetched, the title says when there are more.
 - **Ghim** (pin) opens a sub-menu: in a group, *Ghim và báo cho mọi người* (pin and notify) or *Ghim im lặng* (pin silently; needs admin rights); in a private chat, *Ghim cho cả hai bên* (for both) or *Chỉ ghim cho tôi* (only for me). A pinned message offers *Bỏ ghim* (unpin) instead.
 - **Xoá** (delete) asks *Xoá với mọi người* (delete for everyone). Cannot be undone.
@@ -348,6 +349,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 |---|---|
 | Click a chat, a topic tab | Opens it |
 | Click a message | Selects it; a photo opens at once, a file is only selected (`⏎` downloads) |
+| Click a name above a message (groups) | Opens the private chat with that person |
 | Click a link, `[copy]`, the pinned row, a quote | Opens the link, copies the code, jumps to the pin, jumps to the original |
 | Right-click a message / a chat | Its menu |
 | Drag over text | Selects and copies |
@@ -382,22 +384,24 @@ BONAGRAM_FPS=60
 | `BONAGRAM_IMAGES` | detected | `kitty`, `iterm`, `sixel` or `blocks`: force how images are drawn |
 | `BONAGRAM_FPS` | `60` (10–120) | Frame rate cap; lower uses less CPU but feels less smooth |
 | `BONAGRAM_GHOST` | on | `off` sends typing and online status like the official apps (read marks are always sent) |
-| `BONAGRAM_KEEP` | `7` (0–365) | Days the [message journal](#message-journal) keeps others' messages; `0` turns it off |
+| `BONAGRAM_KEEP` | `7` (0–365) | Days the [message journal](#message-journal) keeps others' messages and photos; `0` turns it off |
 | `BONAGRAM_ICONS` | on | `off` drops the menu icons (needed when the terminal font is not a Nerd Font: they show as boxes) |
 
 ### Message journal
 
-To show originals of edited messages and messages deleted by others, the app writes the **text** of the messages others send (caption plus a label such as `[file] a.pdf · 2.3 MB`; never file contents, never your own messages, nothing from Saved Messages) to `~/.config/bonagram/history.jsonl` as they arrive or load. Only messages from the last `BONAGRAM_KEEP` days are written. At every start, records older than that are removed, then the oldest ones until the file is under 10 MB (about 0.5 MB a day for 2,000 messages). A message edited or deleted while the app was closed, and never seen before, cannot be shown.
+To show originals of edited messages and messages deleted by others, the app writes the **text** of the messages others send (caption plus a label such as `[file] a.pdf · 2.3 MB`; never your own messages, nothing from Saved Messages) to `~/.config/bonagram/history.jsonl` as they arrive or load. Only messages from the last `BONAGRAM_KEEP` days are written. At every start, records older than that are removed, then the oldest ones until the file is under 10 MB (about 0.5 MB a day for 2,000 messages). A message edited or deleted while the app was closed, and never seen before, cannot be shown.
+
+**Photos** others send in private chats and groups are downloaded in the background as they arrive or load (up to 1280 px) into `~/.config/bonagram/history-pics/`, so they can still be opened after a deletion. They are removed together with their message's record, and the oldest ones once the folder passes 200 MB (checked at every start). A picture sent as a file keeps only its small preview. Not saved: channel posts, self-destructing photos, videos, voice messages and other files.
 
 **Keeping something for good:** `~/.config/bonagram/history-keep.jsonl` is never pruned.
-- One message: right-click it › *Giữ mãi* (keep forever). Works on deleted messages too.
+- One message: right-click it › *Giữ mãi* (keep forever). Works on deleted messages too; its saved photo stays as well.
 - A whole stretch: both files are JSON lines, one message per line (`k` chat, `id`, `t` Unix time, `f` sender, `x` text; `"d":true` lines mark a deletion). Copy the lines you want while the app is closed, for example everything from one sender:
 
   ```bash
   cd ~/.config/bonagram && grep '"f":"Đạt"' history.jsonl >> history-keep.jsonl
   ```
   or one chat (find its key `k` with `grep` on a word of a message first): `grep '"k":"u12345"' history.jsonl >> history-keep.jsonl`.
-- To forget everything: delete both files (or set `BONAGRAM_KEEP=0` and delete them).
+- To forget everything: delete both files and the `history-pics` folder (or set `BONAGRAM_KEEP=0` and delete them).
 
 ## 💻 Terminals, tmux and clipboard
 

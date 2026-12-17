@@ -55,6 +55,8 @@ func (r *recorder) Invoke(_ context.Context, in bin.Encoder, out bin.Decoder) er
 		box.MessageMedia = &tg.MessageMediaPhoto{Photo: &tg.Photo{ID: 1}}
 	case *tg.ChannelsChannelParticipantsBox:
 		box.ChannelParticipants = &tg.ChannelsChannelParticipants{Users: r.users}
+	case *tg.UserClassVector:
+		box.Elems = r.users
 	case *tg.MessagesChatFull:
 		box.Users = r.users
 	case *tg.MessagesMessagesBox:
