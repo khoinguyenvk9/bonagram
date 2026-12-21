@@ -1106,6 +1106,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		return m.onNew(msg)
 	case reactMsg:
 		return m.onReact(msg)
+	case senderMsg:
+		return m.onSender(msg)
 	case reactorsMsg:
 		return m.onReactors(msg)
 	case editMsg:
@@ -1676,7 +1678,7 @@ func (m *model) browseKey(s string) tea.Cmd {
 	case "enter":
 		if m.bsel < len(ls) {
 			l := ls[m.bsel]
-			if _, p := photoOf(l.msg); p {
+			if m.hasPhoto(l) {
 				return m.mediaCmd(l)
 			}
 			if _, d := docOf(l.msg); d {
@@ -1958,6 +1960,9 @@ func (m *model) clickMessage(x, y int) tea.Cmd {
 		return nil
 	}
 	row := m.vp.YOffset + y - m.msgY()
+	if l := m.linkAt(row, x-m.side-1); l != nil && strings.HasPrefix(l.url, senderURL) {
+		return nil // a name: letting go of the button opens the chat with them (endSel)
+	}
 	for _, h := range m.hits { // a copy button wins over selecting the message
 		if h.row == row && x-m.side-1 >= h.x0 && x-m.side-1 < h.x1 {
 			return copyCmd(h.text, "khối code")
@@ -1980,7 +1985,7 @@ func (m *model) clickMessage(x, y int) tea.Cmd {
 	m.in.Blur()
 	m.render()
 	l := m.lines()[i]
-	if _, p := photoOf(l.msg); p {
+	if m.hasPhoto(l) {
 		return m.mediaCmd(l)
 	}
 	if d, ok := docOf(l.msg); ok { // a file can be big: Enter downloads it
@@ -2010,16 +2015,20 @@ func (m *model) mediaCmd(l line) tea.Cmd {
 		p = c.peer
 	}
 	app := m.ctx
-	var pr *xfer // a file shows its progress and can be stopped; a photo is small
-	if d, ok := docOf(l.msg); ok {
+	var pr *xfer           // a file shows its progress and can be stopped; a photo is small
+	saved := m.savedPic(l) // of a deleted message: Telegram may not have it any more
+	if d, ok := docOf(l.msg); ok && saved == "" {
 		pr = newXfer(docName(d), d.Size, true)
 		ctx = m.startXfer(ctx, pr)
 	} else {
 		m.note = "⬇ Đang tải ảnh…"
 	}
 	work := func() tea.Msg {
-		if ph, ok := photoOf(l.msg); ok {
-			path, err := downloadPhoto(ctx, api, ph, false)
+		if ph, ok := photoOf(l.msg); ok || saved != "" {
+			path, err := saved, error(nil)
+			if path == "" {
+				path, err = downloadPhoto(ctx, api, ph, false)
+			}
 			if err != nil {
 				return doneMsg{"tải ảnh lỗi: " + errText(err), true, nil}
 			}
@@ -2087,7 +2096,7 @@ func (m *model) thumbCmds() tea.Cmd {
 	for _, l := range m.lines() {
 		if _, ok := photoOf(l.msg); ok && l.id != 0 {
 			photos = append(photos, l)
-		} else if _, _, ok := imageDocOf(l.msg); ok && l.id != 0 {
+		} else if _, _, ok := imageDocOf(l.msg); (ok && l.id != 0) || m.savedPic(l) != "" {
 			photos = append(photos, l)
 		}
 	}
@@ -2099,11 +2108,13 @@ func (m *model) thumbCmds() tea.Cmd {
 			continue
 		}
 		m.thumbs[l.id] = &thumb{}
-		ctx, api, id, p := m.ctx, m.api, l.id, l.msg
+		ctx, api, id, p, saved := m.ctx, m.api, l.id, l.msg, m.savedPic(l)
 		cmds = append(cmds, func() tea.Msg {
 			var path string
 			var err error
-			if ph, ok := photoOf(p); ok {
+			if saved != "" {
+				path = saved
+			} else if ph, ok := photoOf(p); ok {
 				path, err = downloadPhoto(ctx, api, ph, true)
 			} else if d, typ, ok := imageDocOf(p); ok {
 				path, err = downloadDocThumb(ctx, api, d, typ)

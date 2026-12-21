@@ -29,6 +29,7 @@ const (
 	icLeave    = ""
 	icCancel   = ""
 	icFolder   = ""
+	icUser     = ""
 	icHeart    = ""
 )
 
@@ -63,11 +64,19 @@ func (m *model) menuFor(l line) []menuItem {
 	key := func(s string) func(*model) tea.Cmd { // the browse-mode key s, on this message
 		return func(m *model) tea.Cmd { cmd, _ := m.actionKey(s, l); return cmd }
 	}
+	var write []menuItem
+	if m.canWriteTo(c, l) {
+		write = []menuItem{{icon: icUser, label: "Nhắn riêng cho " + cut(l.from, 20), run: func(m *model) tea.Cmd { return m.openSender(l) }}}
+	}
 	if l.gone { // Telegram no longer has it: only what is kept here can be used
-		return append([]menuItem{{icon: icCopy, label: "Chép tin", hint: "C", run: func(m *model) tea.Cmd { return m.copyFrom(l) }}},
-			m.journalItems(c.key, l)...)
+		it := append([]menuItem{{icon: icCopy, label: "Chép tin", hint: "C", run: func(m *model) tea.Cmd { return m.copyFrom(l) }}}, write...)
+		if m.hasPhoto(l) {
+			it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
+		}
+		return append(it, m.journalItems(c.key, l)...)
 	}
 	it := []menuItem{{icon: icReply, label: "Trả lời", hint: "^R", run: func(m *model) tea.Cmd { m.setReply(&l); return nil }}}
+	it = append(it, write...)
 	if _, p := photoOf(l.msg); p {
 		it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
 	} else if d, ok := docOf(l.msg); ok {

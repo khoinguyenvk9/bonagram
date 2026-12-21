@@ -413,6 +413,7 @@ func run(ctx context.Context) error {
 		if mdl.jr, err = openJournal(configDir(), cfg.keepDays, time.Now); err != nil {
 			mdl.err = "không mở được nhật ký tin nhắn: " + err.Error()
 		}
+		go mdl.jr.savePics(ctx, client.API())
 		mdl.track = func(ctx context.Context, ts []chanTrack) {
 			for _, t := range ts {
 				_ = gaps.TrackChannel(ctx, t.id, t.hash, t.pts) // errors only mean "not tracked": updates still arrive on next message

@@ -120,6 +120,9 @@ func (m *model) endSel(e tea.MouseMsg) tea.Cmd {
 	if !m.txt.has {
 		if r, c, ok := m.cell(e.X, e.Y); ok && m.txt.url != "" {
 			if l := m.linkAt(r, c); l != nil && l.url == m.txt.url {
+				if id, ok := strings.CutPrefix(l.url, senderURL); ok {
+					return m.clickSender(id)
+				}
 				return openLinkCmd(l.url)
 			}
 		}

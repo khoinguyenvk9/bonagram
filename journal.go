@@ -3,7 +3,7 @@ package main
 // A local record of the messages others sent, so the app can show what an edited message first said and keep
 // messages that were deleted: Telegram keeps neither (an edit replaces the text on the server, a deletion only
 // says which ids are gone). Only what the app saw while running is recorded: the text (caption plus media
-// label, never file contents) of messages that arrived or were loaded, from the last keepDays days.
+// label) of messages that arrived or were loaded, from the last keepDays days, and their photos (pics.go).
 //
 // history.jsonl is append-only and pruned at start (older than keepDays, then oldest first down to
 // journalMax). history-keep.jsonl holds what the user chose to keep ("Giữ mãi") and is never pruned; lines
@@ -56,6 +56,7 @@ type journal struct {
 	seen map[jkey]jent
 	gone map[jkey]jrec // deleted messages, whole
 	now  func() time.Time
+	pics chan picJob // pictures to download (pics.go)
 }
 
 func sum(s string) uint64 { h := fnv.New64a(); _, _ = io.WriteString(h, s); return h.Sum64() }
@@ -65,7 +66,7 @@ func openJournal(dir string, days int, now func() time.Time) (*journal, error) {
 	if days <= 0 {
 		return nil, nil
 	}
-	j := &journal{dir: dir, keep: int64(days) * 86400, seen: map[jkey]jent{}, gone: map[jkey]jrec{}, now: now}
+	j := &journal{dir: dir, keep: int64(days) * 86400, seen: map[jkey]jent{}, gone: map[jkey]jrec{}, now: now, pics: make(chan picJob, 256)}
 	recs := map[jkey]jrec{}
 	var dels []jkey
 	index := func(r jrec, off int64, kept bool) {
@@ -115,6 +116,9 @@ func openJournal(dir string, days int, now func() time.Time) (*journal, error) {
 		if r, ok := recs[k]; ok {
 			j.gone[k] = r
 		}
+	}
+	if err := j.prunePics(picsMax); err != nil {
+		return nil, err
 	}
 	f, err := os.OpenFile(j.path(), os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
@@ -183,7 +187,11 @@ func (j *journal) loaded(key, self string, topic int, ls []line, lo, hi int) []l
 	cut := j.now().Unix() - j.keep
 	var rs []jrec
 	for _, l := range ls {
-		if _, ok := j.seen[jkey{key, l.id}]; ok || l.id == 0 || l.out || l.event || l.gone || l.at.Unix() < cut {
+		if l.id == 0 || l.out || l.event || l.gone || l.at.Unix() < cut {
+			continue
+		}
+		j.queuePic(key, l)
+		if _, ok := j.seen[jkey{key, l.id}]; ok {
 			continue
 		}
 		rs = append(rs, jrec{K: key, ID: l.id, T: l.at.Unix(), F: l.from, S: l.sender, P: l.topic, X: l.text})

@@ -183,6 +183,8 @@ func (m *model) render() {
 	m.hits = m.hits[:0]
 	m.quoteAt = m.quoteAt[:0]
 	now, runStart := time.Now(), 0
+	c := m.curChat()
+	var names []linkSpan // the authors a click can write to
 	for i, l := range ls {
 		var prev *line
 		if i > 0 {
@@ -225,7 +227,15 @@ func (m *model) render() {
 		tag := changeMark(l) // "đã sửa" / "đã xoá": after the time when there is one, else a row of its own
 		lastOwn := l.out && (i+1 == len(ls) || !followUp(ls[i+1], &ls[i]))
 		if head && !l.out {
-			h := inkB(nameColour(l.from), l.from) + "  " + when + tag
+			name := inkB(nameColour(l.from), l.from)
+			if m.canWriteTo(c, l) {
+				url := senderURL + strconv.Itoa(l.id)
+				names = append(names, linkSpan{len(out), gutter, gutter + ansi.StringWidth(l.from), url})
+				if url == m.hover {
+					name = "\x1b[4m" + name
+				}
+			}
+			h := name + "  " + when + tag
 			tag = ""
 			if l.mentioned {
 				h += "  " + chip(cAccent, cWarm, " @bạn ", false)
@@ -310,6 +320,7 @@ func (m *model) render() {
 	for r, row := range out {
 		m.links = append(m.links, linkSpans(r, row)...)
 	}
+	m.links = append(m.links, names...)
 	stick := m.vp.AtBottom()
 	m.paintContent()
 	if stick {
