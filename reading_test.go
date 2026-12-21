@@ -53,8 +53,13 @@ func TestHiddenLinkShownAndCopied(t *testing.T) {
 	msg := &tg.Message{ID: 7, Message: text, Entities: []tg.MessageEntityClass{
 		&tg.MessageEntityTextURL{Offset: 4, Length: 8, URL: "https://docs.example/x?a=1"}}}
 	a.send(histMsg{mk: "u1", key: "u1", lines: []line{{id: 7, from: "Đạt", text: text, at: time.Now(), msg: msg}}})
-	if v := plainView(a.m()); !strings.Contains(v, "xem tài liệu (https://docs.example/x?a=1) ở đây") {
-		t.Fatalf("the address behind the words must be shown:\n%s", v)
+	if v := plainView(a.m()); !strings.Contains(v, "xem tài liệu ở đây") || strings.Contains(v, "docs.example") {
+		t.Fatalf("the words alone, the address not written after them:\n%s", v)
+	}
+	h := a.m()
+	h.hover = "https://docs.example/x?a=1" // the mouse over the words: the title bar says where they go
+	if v := plainView(h); !strings.Contains(v, "↗ https://docs.example/x?a=1") {
+		t.Fatalf("the address of the link under the mouse must be shown:\n%s", v)
 	}
 	var got string
 	old := clipboard

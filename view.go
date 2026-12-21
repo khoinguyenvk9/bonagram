@@ -155,6 +155,18 @@ func (m *model) render() {
 		return
 	}
 	ls := m.lines()
+	m.newRow = -1
+	if len(ls) == 0 { // nothing to show yet: say why, a blank view looked like a hang on a slow network
+		say := "Chưa có tin nhắn"
+		if _, loaded := m.msgs[m.mk()]; !loaded {
+			say = "Đang tải tin nhắn…"
+		}
+		m.lineAt, m.hits, m.nLines, m.quoteAt = m.lineAt[:0], m.hits[:0], 0, m.quoteAt[:0]
+		m.rows, m.rowOut, m.links = nil, nil, m.links[:0]
+		m.setContent(strings.Split(strings.Repeat("\n", max(m.vp.Height/2-1, 0))+lipgloss.PlaceHorizontal(m.vp.Width, lipgloss.Center, ink(cMuted, say)), "\n"))
+		return
+	}
+	newFrom := m.newFrom[m.mk()]
 	byID := make(map[int]*line, len(ls))
 	for i := range ls {
 		if ls[i].id != 0 {
@@ -179,6 +191,11 @@ func (m *model) render() {
 		if prev == nil || !sameDay(prev.at, l.at) { // "──── Hôm nay ────" when the day changes
 			out, outRow = append(out, ""), append(outRow, false)
 			out, outRow = append(out, daySeparator(l.at, now, m.vp.Width)), append(outRow, false)
+			prev = nil
+		}
+		if l.id != 0 && l.id == newFrom {
+			m.newRow = len(out)
+			out, outRow = append(out, "", newSeparator(m.vp.Width)), append(outRow, false, false)
 			prev = nil
 		}
 		var quote string
@@ -324,6 +341,14 @@ func daySeparator(t, now time.Time, w int) string {
 	return "  " + rule + ink(cMuted, label) + rule
 }
 
+// newSeparator is the line above the first message that was unread when the chat was opened.
+func newSeparator(w int) string {
+	const label = " Tin chưa đọc "
+	side := max((w-ansi.StringWidth(label))/2-2, 2)
+	rule := ink(cAccent, strings.Repeat("─", side))
+	return "  " + rule + ink(cAccent, label) + rule
+}
+
 // dayLabel names a day: Hôm nay, Hôm qua, the weekday within a week, else the date.
 func dayLabel(t, now time.Time) string {
 	t, now = t.Local(), now.Local()
@@ -467,6 +492,8 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 func (m model) toastBox(maxW int) string {
 	text, col := m.toast, cAccent
 	switch {
+	case m.hover != "": // where the link under the mouse goes: links behind words do not say it
+		text, col = "↗ "+m.hover, cLink
 	case m.err != "":
 		text, col = m.err, cErr
 	case text == "" && m.note != "":
@@ -636,7 +663,7 @@ func (m model) hints(w int) string {
 	case m.searching:
 		hs = []hint{{"↑↓", "chọn chat"}, {"enter", "mở"}, {"esc", "đóng"}}
 	case m.browse:
-		hs = []hint{{"↑↓", "chọn tin"}, {"enter", "trả lời"}, {"E", "sửa"}, {"D", "xoá"}, {"R", "reaction"}, {"F", "chuyển tiếp"}, {"esc", "thoát"}}
+		hs = []hint{{"esc", "thoát"}, {"↑↓", "chọn tin"}, {"enter", "trả lời"}, {"E", "sửa"}, {"D", "xoá"}, {"R", "react"}, {"F", "chuyển tiếp"}, {"", "chuột phải: thêm"}}
 	case m.reply != nil || m.edit != nil:
 		hs = []hint{{"enter", "gửi"}, {"alt+enter", "xuống dòng"}, {"esc", "huỷ"}}
 	}
@@ -647,18 +674,26 @@ func (m model) hints(w int) string {
 		}
 		hs = append([]hint{{"ctrl+x", what}}, hs...)
 	}
-	var parts []string
-	for _, h := range hs {
+	out := ""
+	for _, h := range hs { // whole hints only: one cut in the middle ("chuyể…") read as a typo
+		var part string
 		switch {
 		case h.key == "":
-			parts = append(parts, ink(cMuted, h.what))
+			part = ink(cMuted, h.what)
 		case h.key == "↑↓" || h.key == "F1" || len(h.key) == 1:
-			parts = append(parts, chip(cKeyFg, cKey, " "+h.key+" ", false)+" "+ink(cMuted, h.what))
+			part = chip(cKeyFg, cKey, " "+h.key+" ", false) + " " + ink(cMuted, h.what)
 		default:
-			parts = append(parts, keyCap(h.key)+" "+ink(cMuted, h.what))
+			part = keyCap(h.key) + " " + ink(cMuted, h.what)
 		}
+		if out != "" {
+			part = "   " + part
+		}
+		if ansi.StringWidth(out+part) > w {
+			break
+		}
+		out += part
 	}
-	return ansi.Truncate(strings.Join(parts, "   "), w, "…")
+	return out
 }
 
 func (m model) View() string {
@@ -829,7 +864,7 @@ func reactionLine(rs []reaction, w int) string {
 		if r.mine {
 			f, b = cAccent, cWarm
 		}
-		parts[i] = chip(f, b, " "+r.emoji+" "+strconv.Itoa(r.count)+" ", false)
+		parts[i] = chip(f, b, " "+emo(r.emoji)+" "+strconv.Itoa(r.count)+" ", false)
 	}
 	return ansi.Truncate(strings.Join(parts, " "), w, "…")
 }

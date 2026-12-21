@@ -68,6 +68,10 @@ type (
 		more    bool
 		err     error
 	}
+	quotesMsg struct { // the messages replied to that a page did not hold (quotesCmd)
+		mk    string
+		found map[int]string
+	}
 	olderMsg struct {
 		mk    string
 		lines []line
@@ -220,10 +224,16 @@ type model struct {
 	mactive   bool
 	ec        []emoji // emoji suggestions for the ":word" being typed
 	esel      int
-	estart    int                       // rune index of the ":"
-	pend      []member                  // picked mentions without a username: sent as entities
-	ms        *msearch                  // searching the messages of this chat (Ctrl+F)
-	detached  map[string]bool           // the view holds an old stretch found by a search, not the end of the chat
+	estart    int             // rune index of the ":"
+	pend      []member        // picked mentions without a username: sent as entities
+	ms        *msearch        // searching the messages of this chat (Ctrl+F)
+	detached  map[string]bool // the view holds an old stretch found by a search, not the end of the chat
+	newFrom   map[string]int  // first message that was unread when the view was opened: the "Tin chưa đọc" line
+	newN      map[string]int  // unread count of a view whose messages are still loading (becomes newFrom)
+	newRow    int             // content row of the "Tin chưa đọc" line in the last render, -1 when none
+	below     int             // messages that arrived while the view was scrolled up
+	lazy      string          // view opened by Ctrl+N/P: marked read only if the user stays (readLater)
+	lazySeq   int
 	rows      []string                  // the message view as drawn, row by row (for selecting text)
 	rowOut    []bool                    // which rows belong to a message of ours
 	vlines    []string                  // the message view's content, row by row, as last set (setContent)
@@ -277,13 +287,13 @@ func newModel(ctx context.Context, api *tg.Client, events <-chan tea.Msg, cfg co
 	s.Focus() // start in the search box
 	return model{
 		ctx: ctx, api: api, events: events, cfg: cfg, side: side, sideWant: want, folded: side == railW, focused: true, searching: true,
-		msgs: map[string][]line{}, more: map[string]bool{}, detached: map[string]bool{}, told: map[string]bool{}, thumbs: map[int]*thumb{},
+		msgs: map[string][]line{}, more: map[string]bool{}, detached: map[string]bool{}, newFrom: map[string]int{}, newN: map[string]int{}, newRow: -1, told: map[string]bool{}, thumbs: map[int]*thumb{},
 		archived: map[string]bool{}, typing: map[string][]typer{}, tabMemo: &tabMemo{}, folds: map[string]string{}, drafts: map[string]string{}, pins: map[string][]pinned{}, pinAt: map[string]int{}, vp: viewport.New(0, 0), in: in, search: s,
 	}
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.loadChatsCmd(), m.foldersCmd(), m.wait())
+	return tea.Batch(textinput.Blink, tea.Sequence(m.firstChatsCmd(), m.loadChatsCmd()), m.foldersCmd(), m.wait())
 }
 
 // --- commands -----------------------------------------------------------------
@@ -299,10 +309,23 @@ func (m model) wait() tea.Cmd {
 	}
 }
 
+// firstChatsCmd shows the newest chats at start: the whole list took ~10 requests plus one per forum
+// before anything appeared. Its failure is left to loadChatsCmd, which runs next.
+func (m model) firstChatsCmd() tea.Cmd {
+	ctx, api := m.ctx, m.api
+	return func() tea.Msg {
+		cs, _, _, err := loadChats(ctx, api, true)
+		if err != nil || len(cs) == 0 {
+			return nil
+		}
+		return chatsMsg{chats: cs}
+	}
+}
+
 func (m model) loadChatsCmd() tea.Cmd {
 	ctx, api, track := m.ctx, m.api, m.track
 	return func() tea.Msg {
-		cs, ar, ts, err := loadChats(ctx, api)
+		cs, ar, ts, err := loadChats(ctx, api, false)
 		if track != nil && len(ts) > 0 {
 			go track(ctx, ts) // may take a while for many channels: do not hold the chat list back
 		}
@@ -699,6 +722,8 @@ func (m *model) barText() string {
 		return attachBar(m.attach)
 	case m.reply != nil:
 		return "↩ " + m.reply.from + ": " + m.reply.text
+	case m.below > 0:
+		return fmt.Sprintf("↓ %d tin mới bên dưới   (cuộn xuống hoặc bấm vào đây)", m.below)
 	case m.detached[m.mk()]:
 		return "↺ Đang xem tin cũ   (Esc: về tin mới nhất)"
 	}
@@ -734,6 +759,11 @@ func (m *model) leave() {
 	}
 	m.reply, m.edit, m.react, m.delID, m.prompt, m.browse, m.attach = nil, nil, nil, 0, "", false, nil
 	m.mactive, m.mc, m.pend, m.ms, m.ec = false, nil, nil, nil, nil
+	if mk := m.mk(); mk != "" {
+		delete(m.newFrom, mk)
+		delete(m.newN, mk)
+	}
+	m.below = 0
 	if mk := m.mk(); m.detached[mk] { // an old stretch is not kept: the chat opens at its end next time
 		delete(m.detached, mk)
 		delete(m.msgs, mk)
@@ -806,6 +836,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if len(m.folders) > 0 && m.side != m.tabW { // a new width: keep the folder shown in view
 		m.fitTabs()
 	}
+	if m.below > 0 && m.vp.AtBottom() { // scrolled down to the new messages
+		m.below = 0
+		m.layout()
+		m.vp.GotoBottom()
+	}
 	if m.w > 0 && m.in.Height() != m.inH { // the message box grew or shrank: the message view gives or takes the rows
 		bottom := m.vp.AtBottom()
 		m.layout()
@@ -871,7 +906,10 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 				}
 			}
 		}
-		m.chats, m.archived = msg.chats, msg.archived
+		m.chats = msg.chats
+		if msg.archived != nil { // nil from the first, partial list
+			m.archived = msg.archived
+		}
 		m.fixTop()
 
 	case topicsMsg:
@@ -912,16 +950,26 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		m.msgs[msg.mk], m.more[msg.mk] = msg.lines, msg.more
+		m.markNew(msg.mk)
+		quotes := m.quotesCmd(msg.mk, msg.lines)
 		if c := m.curChat(); c != nil && msg.mk == m.mk() {
 			m.render()
-			m.vp.GotoBottom()
-			cmds := []tea.Cmd{m.thumbCmds()}
-			if c.forum && c.topic > 0 && m.unreadHere(c) > 0 { // a topic is read up to a message id: needs the list
-				up := lastID(msg.lines)
-				m.clearUnread(c)
-				cmds = append(cmds, m.readCmd(*c, up))
+			m.toNew()
+			cmds := []tea.Cmd{m.thumbCmds(), quotes}
+			if m.lazy != c.key {
+				cmds = append(cmds, m.readHere(c, true))
 			}
 			return tea.Batch(cmds...)
+		}
+
+	case readLater:
+		if c := m.curChat(); c != nil && msg.seq == m.lazySeq && m.lazy == c.key && m.mk() == msg.mk {
+			_, loaded := m.msgs[msg.mk]
+			if cmd := m.readHere(c, loaded); cmd != nil || loaded {
+				m.lazy = ""
+				return cmd
+			}
+			m.lazy = "" // still loading: histMsg reads it
 		}
 
 	case olderMsg:
@@ -945,7 +993,19 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			if i := indexOfID(m.lines(), anchor); i >= 0 && i < len(m.lineAt) {
 				m.vp.SetYOffset(m.lineAt[i] + delta) // keep the message the user was looking at in place
 			}
-			return m.thumbCmds()
+			return tea.Batch(m.thumbCmds(), m.quotesCmd(msg.mk, msg.lines))
+		}
+		return m.quotesCmd(msg.mk, msg.lines)
+
+	case quotesMsg:
+		ls := m.msgs[msg.mk]
+		for i := range ls {
+			if q, ok := msg.found[ls[i].replyTo]; ok && ls[i].quote == "" {
+				ls[i].quote = q
+			}
+		}
+		if msg.mk == m.mk() {
+			m.render()
 		}
 
 	case thumbMsg:
@@ -1082,10 +1142,17 @@ func indexOfID(ls []line, id int) int {
 }
 
 // open shows chat i. A forum needs its topics first; enter() then loads the topic's messages.
-func (m *model) open(i int) tea.Cmd {
+func (m *model) open(i int) tea.Cmd { return m.openAs(i, false) }
+
+// openAs opens chat i; lazy (Ctrl+N/P) leaves it unread unless the user stays readDelay.
+func (m *model) openAs(i int, lazy bool) tea.Cmd {
 	i = m.pick(i)
 	m.leave()
 	c := &m.chats[i]
+	m.lazy = ""
+	if lazy {
+		m.lazy = c.key
+	}
 	m.cur, m.err, m.note = c.key, "", ""
 	m.arrive()
 	m.stopSearch()
@@ -1107,15 +1174,91 @@ func (m *model) enter(c *chat) tea.Cmd {
 	if !cached {
 		cmds = append(cmds, m.loadCmd(*c, mk))
 	}
-	if m.unreadHere(c) > 0 && (cached || !(c.forum && c.topic > 0)) {
-		up := lastID(m.msgs[mk])
-		m.clearUnread(c)
-		cmds = append(cmds, m.readCmd(*c, up))
+	if n := m.unreadHere(c); n > 0 {
+		m.newN[mk] = n
+		if cached {
+			m.markNew(mk)
+		}
+	}
+	if m.lazy == c.key { // opened by Ctrl+N/P: read only if the user stays (readLater)
+		m.lazySeq++
+		seq := m.lazySeq
+		cmds = append(cmds, tea.Tick(readDelay, func(time.Time) tea.Msg { return readLater{mk, seq} }))
+	} else if cmd := m.readHere(c, cached); cmd != nil {
+		cmds = append(cmds, cmd)
 	}
 	m.fixTop()
 	m.render()
-	m.vp.GotoBottom()
+	m.toNew()
 	return tea.Batch(append(cmds, m.thumbCmds(), m.pinCmd(*c, mk))...)
+}
+
+// readLater is the end of readDelay for the view mk opened by Ctrl+N/P (seq: the latest such open).
+type readLater struct {
+	mk  string
+	seq int
+}
+
+// quotesCmd fetches the messages replied to in page ls that it does not hold. It runs after the page is
+// shown: the page used to wait for this second request.
+func (m *model) quotesCmd(mk string, ls []line) tea.Cmd {
+	key, _, _ := strings.Cut(mk, "#")
+	i := m.index(key)
+	if i < 0 || m.api == nil || m.chats[i].peer == nil || !slices.ContainsFunc(ls, func(l line) bool { return l.replyTo != 0 }) {
+		return nil
+	}
+	ctx, api, p, ls := m.ctx, m.api, m.chats[i].peer, slices.Clone(ls)
+	return func() tea.Msg {
+		if found := quotesFor(ctx, api, p, ls); found != nil {
+			return quotesMsg{mk, found}
+		}
+		return nil
+	}
+}
+
+// readDelay is how long a chat opened by Ctrl+N/P must stay open before it is marked read: stepping
+// through chats to glance at them used to mark every one of them read, here and on the phone.
+const readDelay = 1500 * time.Millisecond
+
+// readHere marks the open view read. A forum topic is read up to a message id, so it waits for its
+// messages (histMsg calls it again).
+func (m *model) readHere(c *chat, loaded bool) tea.Cmd {
+	if m.unreadHere(c) == 0 || (!loaded && c.forum && c.topic > 0) {
+		return nil
+	}
+	up := lastID(m.msgs[mkFor(c, c.topic)])
+	m.clearUnread(c)
+	return m.readCmd(*c, up)
+}
+
+// markNew turns the unread count the view was opened with into the first unread message: the last n
+// messages from others (all of the loaded ones when there are fewer).
+func (m *model) markNew(mk string) {
+	n, ok := m.newN[mk]
+	if !ok {
+		return
+	}
+	delete(m.newN, mk)
+	ls := m.msgs[mk]
+	for i := len(ls) - 1; i >= 0; i-- {
+		if ls[i].id == 0 || ls[i].out {
+			continue
+		}
+		m.newFrom[mk] = ls[i].id
+		if n--; n == 0 {
+			return
+		}
+	}
+}
+
+// toNew scrolls a view just opened to its "Tin chưa đọc" line when what follows it does not fit, else
+// to the end.
+func (m *model) toNew() {
+	if m.newRow >= 0 && m.nLines-m.newRow > m.vp.Height {
+		m.vp.SetYOffset(max(m.newRow-1, 0))
+		return
+	}
+	m.vp.GotoBottom()
 }
 
 func (m *model) step(d int) tea.Cmd {
@@ -1132,7 +1275,7 @@ func (m *model) step(d int) tea.Cmd {
 	} else {
 		i = (i + d + n) % n
 	}
-	return m.open(i)
+	return m.openAs(i, true)
 }
 
 func (m *model) nextUnread() tea.Cmd {
@@ -1216,6 +1359,11 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 		m.msgs[mk] = addLine(m.msgs[mk], l)
 	}
 	inView := c.key == m.cur && (!hasTopics(&c) || c.topic == l.topic)
+	if inView && !l.out && !m.vp.AtBottom() && !m.detached[mk] { // the user reads above: say there is more below
+		if m.below++; m.below == 1 {
+			m.layout()
+		}
+	}
 	if !l.out {
 		if inView && m.focused {
 			cmds = append(cmds, m.readCmd(c, l.id))
@@ -1298,11 +1446,16 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 			m.startMsgSearch()
 		}
 		return nil
-	case "ctrl+l":
-		if len(m.folders) > 0 {
-			m.setFolder(m.folder + 1)
+	case "ctrl+shift+down", "ctrl+shift+up": // like Telegram desktop; Ctrl+L was taken from the terminal's redraw
+		d := 1
+		if s == "ctrl+shift+up" {
+			d = -1
 		}
+		m.setFolder(m.folder + d)
 		return nil
+	case "ctrl+l": // redraw everything, pictures too (a terminal that drew something over the app)
+		drawnID.Store(0)
+		return tea.ClearScreen
 	case "ctrl+t":
 		return m.topicStep(1)
 	case "ctrl+y":
@@ -1329,6 +1482,10 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	switch s {
 	case "ctrl+b":
 		return m.startBrowse(len(m.lines()) - 1)
+	case "up": // ↑ in an empty box picks the last message, like ^B (^B alone was hard to find)
+		if m.in.Value() == "" && m.attach == nil && m.edit == nil {
+			return m.startBrowse(len(m.lines()) - 1)
+		}
 	case "ctrl+o":
 		return m.pickCmd()
 	case "ctrl+v":
@@ -1369,10 +1526,11 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	return tea.Batch(c, m.mentionCheck(), typed)
 }
 
-// scroll moves the message view; reaching the top while scrolling up loads older messages.
+// scroll moves the message view. Scrolling up within a screen of the top already loads older messages,
+// so the wheel does not stop at the top of every page while they come.
 func (m *model) scroll(k tea.Msg, up bool) tea.Cmd {
 	m.vp, _ = m.vp.Update(k)
-	if up && m.vp.AtTop() {
+	if up && (m.vp.AtTop() || m.vp.YOffset < m.vp.Height && m.more[m.mk()]) {
 		return m.olderCmd()
 	}
 	return nil
@@ -1751,6 +1909,8 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 				return m.enter(c)
 			}
 		}
+	case press && e.Y == m.msgY()+m.vp.Height && m.below > 0 && strings.HasPrefix(m.barText(), "↓"): // "↓ 3 tin mới"
+		m.vp.GotoBottom()
 	case press && e.Y >= m.msgY()+m.vp.Height && e.Y < m.h-1 && m.curChat() != nil: // the input box and the row above it
 		m.focusInput()
 		if x0 := m.side + 1 + 3 + max(m.vp.Width-6, 4) - m.btnW(); m.btnW() > 0 && e.Y == m.h-3 && e.X >= x0 && e.X < x0+m.btnW() {

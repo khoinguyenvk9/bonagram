@@ -2,7 +2,7 @@ package main
 
 // Chat folders (Telegram's "Folders": Cá nhân, Công việc...). They are read once at start and again when they
 // change on another device (updateDialogFilter*), shown as a row of tabs right above the chat list (the blank
-// row there; nothing moves when there are none), switched by a click or Ctrl+L. A folder only filters the list;
+// row there; nothing moves when there are none), switched by a click or Ctrl+Shift+↓/↑. A folder only filters the list;
 // a search (Ctrl+K) looks through every chat.
 
 import (
@@ -326,7 +326,7 @@ func (m *model) tabShown(i int) bool {
 	return false
 }
 
-// fitTabs scrolls the tabs so the folder shown has its tab: after Ctrl+L, a click, new folders or a new width.
+// fitTabs scrolls the tabs so the folder shown has its tab: after Ctrl+Shift+↓/↑, a click, new folders or a new width.
 func (m *model) fitTabs() {
 	m.tabW = m.side
 	if len(m.folders) == 0 {

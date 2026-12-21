@@ -141,7 +141,7 @@ func TestReceivedFormattingIsDrawn(t *testing.T) {
 		&tg.MessageEntityTextURL{Offset: 21, Length: 4, URL: "https://d.vn"},
 	}}
 	s := inline(msg, 0, 100, "")
-	if got := ansi.Strip(s); got != "đậm nghiêng gạch xem docs (https://d.vn) ở đây" {
+	if got := ansi.Strip(s); got != "đậm nghiêng gạch xem docs ở đây" {
 		t.Fatalf("visible text: %q", got)
 	}
 	for _, want := range []string{"\x1b[1m", "\x1b[3m", "\x1b[9m", osc8 + "id=b4_0;https://d.vn"} {

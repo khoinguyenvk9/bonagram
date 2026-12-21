@@ -206,7 +206,7 @@ Settings and the session live in `~/.config/bonagram/`:
 ### The chat list
 
 - **Open a chat:** click it, or `Ctrl+N` / `Ctrl+P` for the next / previous one, `Ctrl+G` for the next chat with unread messages.
-- **Folders:** your Telegram chat folders are tabs right above the list, with the number of unread chats; click one or press `Ctrl+L` for the next. When they do not all fit, `‹` / `›` mark the hidden ones: click an arrow or turn the wheel over the tabs to scroll them. A search looks through every chat whatever the folder. Folders changed on another device follow at once.
+- **Folders:** your Telegram chat folders are tabs right above the list, with the number of unread chats; click one or press `Ctrl+Shift+↓` / `Ctrl+Shift+↑` for the next / previous. When they do not all fit, `‹` / `›` mark the hidden ones: click an arrow or turn the wheel over the tabs to scroll them. A search looks through every chat whatever the folder. Folders changed on another device follow at once.
 - **In each row:** `✓` / `✓✓` beside the time when the newest message is yours (sent / read); *đang soạn tin…* (typing) in place of the last message while someone types, or what they do (recording audio, sending a photo…).
 - **Above the messages:** a person's online status next to their name (*đang hoạt động* = online now, *hoạt động 5 phút trước*…), or who is typing; in a forum group only the open topic's typing. Others do not see you typing (see *Read state* below).
 - **Search chats:** `Ctrl+K` or click the search field. No need to type accents (`dat` finds `Đạt`); usernames match too. From 3 letters on, people, groups and channels **on Telegram** (by name or `@username`) are listed under the matches, marked *tìm trên Telegram* (found on Telegram): pick one to open it as a new chat and message someone who is not in your list yet.
@@ -320,7 +320,8 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 | `Ctrl+N` / `Ctrl+P` | Next / previous chat |
 | `Ctrl+G` | Chat with unread messages |
 | `Ctrl+T` / `Ctrl+Y` | Next / previous topic |
-| `Ctrl+L` | Next chat folder |
+| `Ctrl+Shift+↓` / `Ctrl+Shift+↑` | Next / previous chat folder |
+| `Ctrl+L` | Redraw the screen |
 | `Ctrl+F` | Search the open chat |
 | `Ctrl+B` | Select messages (see [Working with a message](#working-with-a-message)) |
 | `PgUp` / `PgDn` | Scroll the messages |
@@ -387,7 +388,7 @@ BONAGRAM_FPS=60
 
 ### Message journal
 
-To show originals of edited messages and messages deleted by others, the app writes the **text** of the messages others send (caption plus a label such as `[file] a.pdf · 2.3 MB`; never file contents, never your own messages, nothing from Saved Messages) to `~/.config/bonagram/history.jsonl` as they arrive or load. Only messages from the last `BONAGRAM_KEEP` days are written. At every start, records older than that are removed, then the oldest ones until the file is under 10 MB (about 0.5 MB a day for 2,000 messages). A message edited or deleted while the app was closed, and never seen before, cannot be shown.
+To show originals of edited messages and messages deleted by others, the app writes the **text** of the messages others send (caption plus a label such as `[tệp] a.pdf · 2.3 MB`; never file contents, never your own messages, nothing from Saved Messages) to `~/.config/bonagram/history.jsonl` as they arrive or load. Only messages from the last `BONAGRAM_KEEP` days are written. At every start, records older than that are removed, then the oldest ones until the file is under 10 MB (about 0.5 MB a day for 2,000 messages). A message edited or deleted while the app was closed, and never seen before, cannot be shown.
 
 **Keeping something for good:** `~/.config/bonagram/history-keep.jsonl` is never pruned.
 - One message: right-click it › *Giữ mãi* (keep forever). Works on deleted messages too.

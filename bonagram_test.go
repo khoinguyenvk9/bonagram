@@ -76,7 +76,7 @@ func TestFoldAndShortTime(t *testing.T) {
 func TestToLine(t *testing.T) {
 	m := &tg.Message{ID: 1, Message: "xem\x1b[2J", Media: &tg.MessageMediaPhoto{}, PeerID: &tg.PeerUser{UserID: 5}}
 	l, ok := toLine(m, peer.Entities{})
-	if !ok || l.text != "xem[2J [photo]" || l.from != "?" {
+	if !ok || l.text != "xem[2J [ảnh]" || l.from != "?" {
 		t.Fatalf("control characters must be dropped, media tagged: %+v", l)
 	}
 	// a plain message inside a forum topic is not a reply; one with a top id is
@@ -588,7 +588,7 @@ func TestReactionsLive(t *testing.T) {
 		t.Fatal("a redraw should be pending")
 	}
 	send(renderTick{})
-	if v := ansi.Strip(mm.View()); !strings.Contains(v, " 👍 3   ❤ 1 ") { // chips
+	if v := ansi.Strip(mm.View()); !strings.Contains(v, " 👍 3   ❤\uFE0F 1 ") { // chips (❤ drawn as an emoji: emo)
 		t.Fatalf("reaction line missing:\n%s", v)
 	}
 	if mm.(model).redraw {
@@ -749,7 +749,7 @@ func TestCopyWholeMessageWithoutCode(t *testing.T) {
 	clipboard = func(s string) { got = s }
 	defer func() { clipboard = old }()
 	m := newTestModel(t)
-	cmd := (&m).copyFrom(line{id: 3, text: "tin thường [photo]", msg: &tg.Message{Message: "tin thường"}})
+	cmd := (&m).copyFrom(line{id: 3, text: "tin thường [ảnh]", msg: &tg.Message{Message: "tin thường"}})
 	cmd()
 	if got != "tin thường" {
 		t.Fatalf("copied %q", got)
@@ -842,6 +842,10 @@ func TestForumUnreadIsSumOfTopics(t *testing.T) {
 		t.Fatalf("unread = %d, want 5", mm.(model).chats[0].unread)
 	}
 	send(histMsg{mk: "c1#1", key: "c1", lines: []line{{id: 10, from: "A", text: "x", at: time.Now()}}})
+	if mm.(model).chats[0].unread != 5 {
+		t.Fatalf("opened by Ctrl+N: nothing is read before the user stays: %d", mm.(model).chats[0].unread)
+	}
+	send(readLater{"c1#1", mm.(model).lazySeq})
 	if mm.(model).chats[0].unread != 3 {
 		t.Fatalf("reading the open topic must lower the badge by its own count: %d", mm.(model).chats[0].unread)
 	}

@@ -26,15 +26,15 @@ func TestMediaTagsSayWhatTheyAre(t *testing.T) {
 		media tg.MessageMediaClass
 		want  string
 	}{
-		{docMsg(1, "báo cáo.pdf", "application/pdf", 2400000).Media, "[file] báo cáo.pdf · 2.3 MB"},
-		{docMsg(1, "a.zip", "application/zip", 500).Media, "[file] a.zip · 500 B"},
-		{docMsg(1, "", "application/x-foo", 0).Media, "[file] file.bin (application/x-foo)"},
+		{docMsg(1, "báo cáo.pdf", "application/pdf", 2400000).Media, "[tệp] báo cáo.pdf · 2.3 MB"},
+		{docMsg(1, "a.zip", "application/zip", 500).Media, "[tệp] a.zip · 500 B"},
+		{docMsg(1, "", "application/x-foo", 0).Media, "[tệp] file.bin (application/x-foo)"},
 		{docMsg(1, "v.mp4", "video/mp4", 5<<20, &tg.DocumentAttributeVideo{Duration: 34}).Media, "[video] v.mp4 0:34 · 5.0 MB"},
-		{docMsg(1, "", "audio/ogg", 9000, &tg.DocumentAttributeAudio{Voice: true, Duration: 12}).Media, "[voice] 0:12 · 8.8 KB"},
+		{docMsg(1, "", "audio/ogg", 9000, &tg.DocumentAttributeAudio{Voice: true, Duration: 12}).Media, "[tin thoại] 0:12 · 8.8 KB"},
 		{docMsg(1, "", "image/webp", 9000, &tg.DocumentAttributeSticker{Alt: "😀"}).Media, "[sticker] 😀"},
 		{&tg.MessageMediaWebPage{}, ""},
-		{&tg.MessageMediaGeo{Geo: &tg.GeoPoint{Lat: 10.77, Long: 106.69}}, "[location] 10.77000, 106.69000"},
-		{&tg.MessageMediaContact{FirstName: "An", PhoneNumber: "+84123"}, "[contact] An  +84123"},
+		{&tg.MessageMediaGeo{Geo: &tg.GeoPoint{Lat: 10.77, Long: 106.69}}, "[vị trí] 10.77000, 106.69000"},
+		{&tg.MessageMediaContact{FirstName: "An", PhoneNumber: "+84123"}, "[danh bạ] An  +84123"},
 	} {
 		got := strings.Join(strings.Fields(mediaTag(c.media)), " ")
 		if want := strings.Join(strings.Fields(c.want), " "); got != want {
@@ -163,7 +163,7 @@ func TestFileIsDrawnAsACard(t *testing.T) {
 	// in the message view the card replaces the one-line label
 	a := fileModel(t, msg)
 	v := plainView(a.m())
-	if !strings.Contains(v, " PDF ") || !strings.Contains(v, "Báo cáo quý 3.pdf") || strings.Contains(v, "[file]") {
+	if !strings.Contains(v, " PDF ") || !strings.Contains(v, "Báo cáo quý 3.pdf") || strings.Contains(v, "[tệp]") {
 		t.Fatalf("the view should show the card:\n%s", v)
 	}
 }

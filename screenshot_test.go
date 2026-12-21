@@ -69,11 +69,11 @@ func demoModel(t *testing.T) *actionModel {
 	a.send(chatsMsg{chats: []chat{
 		{key: "u1", title: "Minh Anh", last: "Tối nay họp lúc mấy giờ nhỉ?", date: int(at(15, 5).Unix()), peer: &tg.InputPeerUser{UserID: 1}, contact: true,
 			seen: presence{until: int(time.Now().Add(time.Hour).Unix())}},
-		{key: "c9", title: "Nhóm Dev Go Việt Nam", last: "Nhung: [file] bao-cao-hieu-nang.pdf", date: int(at(15, 9).Unix()), peer: &tg.InputPeerChannel{ChannelID: 9}, pinned: true},
+		{key: "c9", title: "Nhóm Dev Go Việt Nam", last: "Nhung: [tệp] bao-cao-hieu-nang.pdf", date: int(at(15, 9).Unix()), peer: &tg.InputPeerChannel{ChannelID: 9}, pinned: true},
 		{key: "u2", title: "Lan Phương", last: "Bạn: ok nhé, mai gặp", date: int(at(9, 32).Unix()), peer: &tg.InputPeerUser{UserID: 2}, contact: true,
 			lastOut: true, lastID: 30, readOut: 30},
 		{key: "c3", title: "Thông báo công ty", last: "Hành chính: nghỉ lễ 2/9", unread: 5, date: int(at(8, 0).Add(-24 * time.Hour).Unix()), peer: &tg.InputPeerChannel{ChannelID: 3}},
-		{key: "u4", title: "Quang Huy", last: "[location] 10.77690, 106.70090", date: int(at(8, 0).Add(-72 * time.Hour).Unix()), peer: &tg.InputPeerUser{UserID: 4}},
+		{key: "u4", title: "Quang Huy", last: "[vị trí] 10.77690, 106.70090", date: int(at(8, 0).Add(-72 * time.Hour).Unix()), peer: &tg.InputPeerUser{UserID: 4}},
 		{key: "u5", title: "Bố", last: "Con nhớ ăn cơm nhé", date: int(at(8, 0).Add(-120 * time.Hour).Unix()), peer: &tg.InputPeerUser{UserID: 5}, contact: true},
 	}})
 	work := &tg.DialogFilter{ID: 2, Title: tg.TextWithEntities{Text: "Công việc"}, Groups: true, Broadcasts: true}

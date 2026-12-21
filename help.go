@@ -60,7 +60,7 @@ var helpDoc = []helpSection{
 		{"Ctrl+N / Ctrl+P", "Chat kế tiếp / chat trước"},
 		{"Ctrl+G", "Nhảy tới chat có tin chưa đọc"},
 		{"Ctrl+T / Ctrl+Y", "Topic kế tiếp / trước (nhóm có topic)"},
-		{"Ctrl+L / click tab", "Đổi thư mục chat (Cá nhân, Công việc…)"},
+		{"Ctrl+Shift+↓ / ↑", "Thư mục chat kế / trước (hoặc click tab)"},
 		{"Ctrl+F", "Tìm trong nội dung tin của chat này (Enter tìm/mở)"},
 	}},
 	{"Gõ và gửi", [][2]string{
@@ -107,6 +107,7 @@ var helpDoc = []helpSection{
 	}},
 	{"Khác", [][2]string{
 		{"F1", "Mở / đóng hướng dẫn này"},
+		{"Ctrl+L", "Vẽ lại màn hình (khi bị lem, ảnh lệch)"},
 		{"Ctrl+Q", "Thoát"},
 	}},
 }

@@ -6,6 +6,15 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 
 - A 48-second demo video at the top of the README (`scripts/video.sh`, drawn from sample data).
 - Reaction notices in private chats no longer repeat the name ("Minh Anh thả ♥ vào: …"); in groups they read "Nhóm · Bình thả ♥ vào: …", like message notices.
+- `Ctrl+N` / `Ctrl+P` only glance at a chat: it is marked read only if you stay on it for 1.5 s (stepping through chats used to mark every one of them read, on the phone too).
+- Opening a chat with unread messages starts at a *Tin chưa đọc* line above the first of them, not at the bottom.
+- Messages that arrive while you read further up show *↓ 3 tin mới bên dưới* above the message box (click it to go down).
+- The chat list appears after the first 100 chats load; the rest (and forum topics) follow. A chat still loading says *Đang tải tin nhắn…*, and replies to older messages fill in their quote after the page shows instead of holding it back.
+- Scrolling up loads older messages a screen before the top, so the wheel no longer stops at every page.
+- `↑` in an empty message box selects the last message (like `Ctrl+B`).
+- The address of a link behind words is no longer written after them; it shows in the title bar while the mouse is over the link.
+- Media labels are in Vietnamese (`[ảnh]`, `[tệp]`, `[vị trí]`…), ❤ is drawn as an emoji, and the key hints under the message box no longer cut a word in half.
+- Chat folders switch with `Ctrl+Shift+↓` / `Ctrl+Shift+↑` (as in Telegram Desktop); `Ctrl+L` now redraws the screen.
 
 ## v0.6.0
 

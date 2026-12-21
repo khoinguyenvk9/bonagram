@@ -6,6 +6,15 @@ English: [CHANGELOG.md](CHANGELOG.md)
 
 - Video giới thiệu 48 giây ở đầu README (`scripts/video.sh`, dựng từ dữ liệu mẫu).
 - Thông báo react trong chat riêng không còn lặp tên ("Minh Anh thả ♥ vào: …"); trong nhóm là "Nhóm · Bình thả ♥ vào: …", giống thông báo tin nhắn.
+- `Ctrl+N` / `Ctrl+P` chỉ để liếc qua chat: chat chỉ được đánh dấu đã đọc nếu bạn ở lại 1,5 giây (trước đây lướt qua chat nào là chat đó thành đã đọc, cả trên điện thoại).
+- Mở chat có tin chưa đọc thì bắt đầu ở vạch *Tin chưa đọc* trên tin đầu tiên chưa đọc, không nhảy xuống cuối.
+- Tin tới trong lúc bạn đang đọc phía trên thì hiện *↓ 3 tin mới bên dưới* trên ô soạn tin (bấm vào để xuống).
+- Danh sách chat hiện ngay khi tải xong 100 chat đầu, phần còn lại (và topic của forum) tải tiếp sau. Chat đang tải thì báo *Đang tải tin nhắn…*, và trích dẫn của tin trả lời tin cũ được điền sau khi trang đã hiện, không bắt trang phải chờ.
+- Cuộn lên thì tải trước tin cũ khi còn cách đầu một màn hình, con lăn không còn khựng lại ở mỗi trang.
+- Bấm `↑` khi ô soạn tin trống là chọn tin cuối (như `Ctrl+B`).
+- Link nằm sau chữ không còn in địa chỉ ra sau chữ; địa chỉ hiện trên thanh tiêu đề khi rê chuột lên link.
+- Nhãn đính kèm bằng tiếng Việt (`[ảnh]`, `[tệp]`, `[vị trí]`…), ❤ hiện đúng dạng emoji, gợi ý phím dưới ô soạn tin không còn bị cắt giữa chữ.
+- Đổi thư mục chat bằng `Ctrl+Shift+↓` / `Ctrl+Shift+↑` (giống Telegram Desktop); `Ctrl+L` giờ là vẽ lại màn hình.
 
 ## v0.6.0
 

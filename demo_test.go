@@ -84,9 +84,9 @@ func TestDemoVideo(t *testing.T) {
 	f.view(a, 3.2)
 
 	// folders
-	f.caption = "Your Telegram folders as tabs   [Ctrl+L]"
+	f.caption = "Your Telegram folders as tabs   [Ctrl+Shift+↓]"
 	for i := 0; i < 4; i++ {
-		key(a, tea.KeyCtrlL)
+		key(a, tea.KeyCtrlShiftDown)
 		f.view(a, 0.9)
 	}
 

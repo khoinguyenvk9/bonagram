@@ -204,7 +204,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 ### Danh sách chat
 
 - **Mở chat:** click, hoặc `Ctrl+N` / `Ctrl+P` để sang chat kế tiếp / trước, `Ctrl+G` để nhảy tới chat có tin chưa đọc.
-- **Thư mục:** các thư mục chat của Telegram là các tab ngay trên danh sách, kèm số chat chưa đọc; click hoặc `Ctrl+L` để sang thư mục kế tiếp. Không đủ chỗ thì `‹` / `›` báo còn thư mục bị khuất: click mũi tên hoặc lăn chuột trên hàng tab để cuộn. Tìm chat thì tìm trong mọi chat, không theo thư mục. Thư mục sửa trên thiết bị khác thì cập nhật ngay.
+- **Thư mục:** các thư mục chat của Telegram là các tab ngay trên danh sách, kèm số chat chưa đọc; click hoặc `Ctrl+Shift+↓` / `Ctrl+Shift+↑` để sang thư mục kế / trước. Không đủ chỗ thì `‹` / `›` báo còn thư mục bị khuất: click mũi tên hoặc lăn chuột trên hàng tab để cuộn. Tìm chat thì tìm trong mọi chat, không theo thư mục. Thư mục sửa trên thiết bị khác thì cập nhật ngay.
 - **Trên mỗi dòng:** `✓` / `✓✓` cạnh giờ khi tin mới nhất là của bạn (đã gửi / đã xem); *đang soạn tin…* thay cho tin cuối khi người kia đang gõ, hoặc việc họ đang làm (đang ghi âm, đang gửi ảnh…).
 - **Trên khung tin:** trạng thái online cạnh tên người (*đang hoạt động*, *hoạt động 5 phút trước*…), hoặc ai đang gõ; nhóm có topic thì chỉ hiện người gõ trong topic đang mở. Người khác không thấy bạn đang soạn tin (xem *Đã đọc* bên dưới).
 - **Tìm chat:** `Ctrl+K` hoặc click ô tìm. Không cần gõ dấu (`dat` ra `Đạt`), tìm cả theo username. Gõ từ 3 chữ trở lên thì người, nhóm, kênh **trên Telegram** (theo tên hoặc `@username`) hiện dưới các kết quả, ghi "tìm trên Telegram": chọn là mở thành chat mới, để nhắn cho người chưa có trong danh sách.
@@ -318,7 +318,8 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 | `Ctrl+N` / `Ctrl+P` | Chat kế tiếp / trước |
 | `Ctrl+G` | Chat có tin chưa đọc |
 | `Ctrl+T` / `Ctrl+Y` | Topic kế tiếp / trước |
-| `Ctrl+L` | Thư mục chat kế tiếp |
+| `Ctrl+Shift+↓` / `Ctrl+Shift+↑` | Thư mục chat kế / trước |
+| `Ctrl+L` | Vẽ lại màn hình |
 | `Ctrl+F` | Tìm trong nội dung chat |
 | `Ctrl+B` | Chọn tin (xem [Thao tác trên tin](#thao-tác-trên-tin)) |
 | `PgUp` / `PgDn` | Cuộn khung tin |
@@ -385,7 +386,7 @@ BONAGRAM_FPS=60
 
 ### Nhật ký tin nhắn
 
-Để xem được bản gốc của tin đã sửa và tin bị người khác xoá, app ghi **phần chữ** của tin người khác gửi (chú thích và nhãn như `[file] a.pdf · 2.3 MB`; không ghi nội dung tệp, không ghi tin của bạn, không ghi Saved Messages) vào `~/.config/bonagram/history.jsonl` khi tin tới hoặc được tải. Chỉ ghi tin trong `BONAGRAM_KEEP` ngày gần nhất. Mỗi lần mở app, bản ghi cũ hơn số ngày đó bị xoá, rồi xoá tiếp từ cũ nhất cho tới khi file dưới 10 MB (khoảng 0,5 MB mỗi ngày nếu nhận 2.000 tin). Tin bị sửa hoặc xoá lúc app đang tắt mà app chưa từng thấy thì không hiện được.
+Để xem được bản gốc của tin đã sửa và tin bị người khác xoá, app ghi **phần chữ** của tin người khác gửi (chú thích và nhãn như `[tệp] a.pdf · 2.3 MB`; không ghi nội dung tệp, không ghi tin của bạn, không ghi Saved Messages) vào `~/.config/bonagram/history.jsonl` khi tin tới hoặc được tải. Chỉ ghi tin trong `BONAGRAM_KEEP` ngày gần nhất. Mỗi lần mở app, bản ghi cũ hơn số ngày đó bị xoá, rồi xoá tiếp từ cũ nhất cho tới khi file dưới 10 MB (khoảng 0,5 MB mỗi ngày nếu nhận 2.000 tin). Tin bị sửa hoặc xoá lúc app đang tắt mà app chưa từng thấy thì không hiện được.
 
 **Giữ lại vĩnh viễn:** `~/.config/bonagram/history-keep.jsonl` không bao giờ bị dọn.
 - Một tin: chuột phải vào tin › *Giữ mãi*. Dùng được cả với tin đã bị xoá.

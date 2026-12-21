@@ -200,7 +200,7 @@ func (m *model) reactorsMenu(mk string, id int, list []reactor, total int, only 
 		}
 		items = append(items, all)
 		for _, e := range kinds {
-			it := menuItem{label: e + " · " + strconv.Itoa(count[e]), run: filter(e)}
+			it := menuItem{label: emo(e) + " · " + strconv.Itoa(count[e]), run: filter(e)}
 			if e == only {
 				it.hint = "✓"
 			}
@@ -218,7 +218,7 @@ func (m *model) reactorsMenu(mk string, id int, list []reactor, total int, only 
 			break
 		}
 		shown++
-		it := menuItem{label: cut(r.name, 28), hint: r.emoji, run: func(*model) tea.Cmd { return nil }}
+		it := menuItem{label: cut(r.name, 28), hint: emo(r.emoji), run: func(*model) tea.Cmd { return nil }}
 		if r.peer != nil {
 			r := r
 			it.run = func(m *model) tea.Cmd { return m.openPeer(r) }
