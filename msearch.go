@@ -239,7 +239,7 @@ func (m *model) onAround(a aroundMsg) tea.Cmd {
 		return nil
 	}
 	m.stopMsgSearch()
-	m.msgs[a.mk], m.more[a.mk], m.detached[a.mk] = a.lines, true, true
+	m.msgs[a.mk], m.more[a.mk], m.detached[a.mk] = append(a.lines, notSent(m.msgs[a.mk])...), true, true
 	m.bsel, m.browse = i, true
 	m.in.Blur()
 	m.layout()

@@ -12,6 +12,7 @@ import (
 
 	"github.com/gotd/td/telegram/message/peer"
 	"github.com/gotd/td/telegram/query"
+	"github.com/gotd/td/telegram/query/dialogs"
 	"github.com/gotd/td/tg"
 	"golang.org/x/text/unicode/norm"
 )
@@ -39,6 +40,7 @@ type chat struct {
 	date      int
 	unread    int
 	reacts    int      // reactions to own messages not seen yet (Telegram keeps them apart from unread messages)
+	mentions  int      // messages that mention the user or answer them, not seen yet: told even when muted
 	readOut   int      // own messages up to this id were read by the other side (✓✓)
 	lastID    int      // id of the newest message, 0 when it is ours and not numbered yet
 	lastOut   bool     // the newest message is ours (and not a channel post): the list shows ✓ or ✓✓ by its time
@@ -48,6 +50,8 @@ type chat struct {
 	broadcast bool     // a channel (not a group): no "typing" is sent there
 	typing    string   // set by View only: who is typing, drawn instead of last
 	muted     bool
+	muteTill  int  // when the mute ends (unix), 0 = not known: until it is turned off
+	popped    bool // archived on the server, but a new message or a search brought it into the list
 	pinned    bool // pinned in the chat list: stays above the others, whatever their activity
 	forum     bool
 	topics    []topic // nil until loaded (forum only)
@@ -439,58 +443,77 @@ type chanTrack struct {
 	pts      int
 }
 
-// loadChats returns the main-folder chats, the set of archived chat keys (which stay hidden) and the
-// channels to register with the updates manager: it only follows channels it was told about, and
-// otherwise learns of one from its next update, after the message that matters was already missed.
+// toChat turns a dialog into a chat of the list; ok is false for what cannot be opened.
+func toChat(el dialogs.Elem, now int) (c chat, d *tg.Dialog, ok bool) {
+	d, ok = el.Dialog.(*tg.Dialog)
+	if !ok {
+		return c, nil, false
+	}
+	key := peerKey(d.Peer)
+	if _, empty := el.Peer.(*tg.InputPeerEmpty); key == "" || el.Peer == nil || empty {
+		return c, nil, false
+	}
+	user, forum := peerExtra(el.Entities, d.Peer)
+	c = chat{
+		key: key, title: peerTitle(el.Entities, d.Peer), username: user, peer: el.Peer, forum: forum,
+		unread: d.UnreadCount, reacts: d.UnreadReactionsCount, mentions: d.UnreadMentionsCount, readOut: d.ReadOutboxMaxID,
+		muted: d.NotifySettings.MuteUntil > now, muteTill: d.NotifySettings.MuteUntil, pinned: d.Pinned && d.FolderID == mainFolder,
+	}
+	kindOf(&c, el.Entities, d.Peer)
+	if m, ok := el.Last.(*tg.Message); ok {
+		c.last, c.date = lastPreview(m, key, el.Entities), m.Date
+		c.lastID, c.lastOut = m.ID, m.Out && !m.Post
+	} else if s, ok := el.Last.(*tg.MessageService); ok {
+		c.date = s.Date
+		if l, ok := toLine(s, el.Entities); ok {
+			c.last = l.text
+			if key[0] != 'u' && !l.out {
+				c.last = firstWord(l.from) + " " + l.text
+			}
+		}
+	}
+	return c, d, true
+}
+
+// loadChats returns the main-folder chats, the archived ones by key (they stay hidden until a message brings
+// them back) and the channels to register with the updates manager: it only follows channels it was told about,
+// and otherwise learns of one from its next update, after the message that matters was already missed. Muted
+// archived channels are left out: each one followed is a request at start, and nothing of them is shown.
 // With quick set it reads only the first firstChats chats and skips forum topics and the Archive: what the
 // list shows at start while the whole of it loads (archived is then nil).
-func loadChats(ctx context.Context, api *tg.Client, quick bool) ([]chat, map[string]bool, []chanTrack, error) {
+func loadChats(ctx context.Context, api *tg.Client, quick bool) ([]chat, map[string]chat, []chanTrack, error) {
 	// FolderID(0) is "not set" for gotd, and then Telegram returns every dialog, archived ones included:
 	// each dialog says which folder it is in, so the archived ones are filtered out below.
 	it := query.GetDialogs(api).BatchSize(100).Iter()
-	archived := map[string]bool{}
+	archived := map[string]chat{}
 	var out []chat
 	var tracks []chanTrack
+	track := func(c chat, d *tg.Dialog) {
+		if ch, ok := c.peer.(*tg.InputPeerChannel); ok && d.Pts > 0 {
+			tracks = append(tracks, chanTrack{ch.ChannelID, ch.AccessHash, d.Pts})
+		}
+	}
+	hide := func(c chat, d *tg.Dialog) {
+		if _, seen := archived[c.key]; !seen && !c.muted {
+			track(c, d)
+		}
+		archived[c.key] = c
+	}
 	now := int(time.Now().Unix())
 	limit := maxChats
 	if quick {
 		limit = firstChats
 	}
 	for len(out) < limit && it.Next(ctx) {
-		el := it.Value()
-		d, ok := el.Dialog.(*tg.Dialog)
+		c, d, ok := toChat(it.Value(), now)
 		if !ok {
 			continue
 		}
-		key := peerKey(d.Peer)
-		if _, empty := el.Peer.(*tg.InputPeerEmpty); key == "" || el.Peer == nil || empty {
+		if d.FolderID != mainFolder {
+			hide(c, d)
 			continue
 		}
-		if d.FolderID != 0 { // in the Archive folder: stays hidden, like in Telegram
-			archived[key] = true
-			continue
-		}
-		if ch, ok := el.Peer.(*tg.InputPeerChannel); ok && d.Pts > 0 {
-			tracks = append(tracks, chanTrack{ch.ChannelID, ch.AccessHash, d.Pts})
-		}
-		user, forum := peerExtra(el.Entities, d.Peer)
-		c := chat{
-			key: key, title: peerTitle(el.Entities, d.Peer), username: user, peer: el.Peer, forum: forum,
-			unread: d.UnreadCount, reacts: d.UnreadReactionsCount, readOut: d.ReadOutboxMaxID, muted: d.NotifySettings.MuteUntil > now, pinned: d.Pinned,
-		}
-		kindOf(&c, el.Entities, d.Peer)
-		if m, ok := el.Last.(*tg.Message); ok {
-			c.last, c.date = lastPreview(m, key, el.Entities), m.Date
-			c.lastID, c.lastOut = m.ID, m.Out && !m.Post
-		} else if s, ok := el.Last.(*tg.MessageService); ok {
-			c.date = s.Date
-			if l, ok := toLine(s, el.Entities); ok {
-				c.last = l.text
-				if key[0] != 'u' && !l.out {
-					c.last = firstWord(l.from) + " " + l.text
-				}
-			}
-		}
+		track(c, d)
 		out = append(out, c)
 	}
 	if err := it.Err(); err != nil {
@@ -501,10 +524,10 @@ func loadChats(ctx context.Context, api *tg.Client, quick bool) ([]chat, map[str
 		return out, nil, nil, nil
 	}
 	loadForumTopics(ctx, api, out)
-	ai := query.GetDialogs(api).FolderID(1).BatchSize(100).Iter()
-	for n := 0; n < maxArchived && ai.Next(ctx); n++ { // best effort: only used to keep these chats hidden
-		if d, ok := ai.Value().Dialog.(*tg.Dialog); ok {
-			archived[peerKey(d.Peer)] = true
+	ai := query.GetDialogs(api).FolderID(archiveFolder).BatchSize(100).Iter()
+	for n := 0; n < maxArchived && ai.Next(ctx); n++ { // best effort: these chats are hidden
+		if c, d, ok := toChat(ai.Value(), now); ok && d.FolderID == archiveFolder {
+			hide(c, d)
 		}
 	}
 	return out, archived, tracks, nil
@@ -573,8 +596,23 @@ func markRead(ctx context.Context, api *tg.Client, p tg.InputPeerClass, tp, upto
 // the messages does not, so without it other devices keep showing the reaction badge. The server works in
 // batches and says where it stopped (offset > 0): one call left the rest unread for the next start.
 func readReactions(ctx context.Context, api *tg.Client, p tg.InputPeerClass) error {
+	return readAll(func() (*tg.MessagesAffectedHistory, error) {
+		return api.MessagesReadReactions(ctx, &tg.MessagesReadReactionsRequest{Peer: p})
+	})
+}
+
+// readMentions marks the mentions of the user in the chat (or only in forum topic tp > 0) seen. Like reactions
+// they are kept apart: reading the messages leaves the @ on the phone.
+func readMentions(ctx context.Context, api *tg.Client, p tg.InputPeerClass, tp int) error {
+	return readAll(func() (*tg.MessagesAffectedHistory, error) {
+		return api.MessagesReadMentions(ctx, &tg.MessagesReadMentionsRequest{Peer: p, TopMsgID: tp})
+	})
+}
+
+// readAll repeats a request the server answers in batches until nothing is left.
+func readAll(batch func() (*tg.MessagesAffectedHistory, error)) error {
 	for range 100 {
-		res, err := api.MessagesReadReactions(ctx, &tg.MessagesReadReactionsRequest{Peer: p})
+		res, err := batch()
 		if err != nil || res.Offset <= 0 {
 			return err
 		}

@@ -66,7 +66,7 @@ Viết bằng Go với [gotd/td](https://github.com/gotd/td) (kết nối Telegr
 
 ## ✨ Điểm nổi bật
 
-- **Nhận tin ngay:** chuông, thông báo nhỏ trong app, thông báo desktop khi tab không được chọn, `(3) bonagram` trên tiêu đề tab. Ai thả react vào tin của bạn cũng được báo như vậy ("Lan thả ❤ vào: …"), mỗi react một lần. Chat tắt tiếng thì im lặng. Tin lỡ khi mất mạng được bù lại.
+- **Nhận tin ngay:** chuông, thông báo nhỏ trong app, thông báo desktop khi tab không được chọn, `(3) bonagram` trên tiêu đề tab. Ai thả react vào tin của bạn cũng được báo như vậy ("Lan thả ❤ vào: …"), mỗi react một lần. Chat tắt tiếng thì im lặng, trừ khi có người nhắc tên hoặc trả lời bạn. Tin lỡ khi mất mạng được bù lại.
 - **Nhắn tin như app chính thức:** trả lời, sửa, xoá, chuyển tiếp, reaction, ghim tin, nhắc tên `@`, gửi ảnh và tệp (nhiều tệp, có chú thích), gửi vị trí.
 - **Ô soạn nhiều dòng:** định dạng `**đậm**` `__nghiêng__` `` `code` ``, gợi ý emoji khi gõ `:`, hoàn tác, gõ tiếng Việt Telex/VNI.
 - **Chuột phải là có menu:** trên tin (reaction một click, trả lời, ghim, xoá…) và trên chat (ghim, tắt thông báo, xoá).
@@ -195,6 +195,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 | `env` | `api_id`, `api_hash` và các tuỳ chọn (xem [Cấu hình](#-cấu-hình)) |
 | `session.json` | Phiên đăng nhập: **quyền truy cập đầy đủ vào tài khoản**, giữ kín |
 | `width` | Độ rộng danh sách chat; `8` nghĩa là đang thu gọn |
+| `drafts.json` | Chữ gõ dở của từng chat, ghi lúc thoát app |
 | `help-seen` | Đánh dấu đã mở hướng dẫn lần đầu (xoá đi thì lần sau hiện lại) |
 
 ## 💬 Hướng dẫn sử dụng
@@ -205,7 +206,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 
 - **Mở chat:** click, hoặc `Ctrl+N` / `Ctrl+P` để sang chat kế tiếp / trước, `Ctrl+G` để nhảy tới chat có tin chưa đọc.
 - **Thư mục:** các thư mục chat của Telegram là các tab ngay trên danh sách, kèm số chat chưa đọc; click hoặc `Ctrl+Shift+↓` / `Ctrl+Shift+↑` để sang thư mục kế / trước. Không đủ chỗ thì `‹` / `›` báo còn thư mục bị khuất: click mũi tên hoặc lăn chuột trên hàng tab để cuộn. Tìm chat thì tìm trong mọi chat, không theo thư mục. Thư mục sửa trên thiết bị khác thì cập nhật ngay.
-- **Trên mỗi dòng:** `✓` / `✓✓` cạnh giờ khi tin mới nhất là của bạn (đã gửi / đã xem); *đang soạn tin…* thay cho tin cuối khi người kia đang gõ, hoặc việc họ đang làm (đang ghi âm, đang gửi ảnh…).
+- **Trên mỗi dòng:** `✓` / `✓✓` cạnh giờ khi tin mới nhất là của bạn (đã gửi / đã xem), `◷` khi tin còn đang gửi; `@` trước số chưa đọc khi trong đó có tin nhắc tên hoặc trả lời bạn; *đang soạn tin…* thay cho tin cuối khi người kia đang gõ, hoặc việc họ đang làm (đang ghi âm, đang gửi ảnh…).
 - **Trên khung tin:** trạng thái online cạnh tên người (*đang hoạt động*, *hoạt động 5 phút trước*…), hoặc ai đang gõ; nhóm có topic thì chỉ hiện người gõ trong topic đang mở. Người khác không thấy bạn đang soạn tin (xem *Đã đọc* bên dưới).
 - **Tìm chat:** `Ctrl+K` hoặc click ô tìm. Không cần gõ dấu (`dat` ra `Đạt`), tìm cả theo username. Gõ từ 3 chữ trở lên thì người, nhóm, kênh **trên Telegram** (theo tên hoặc `@username`) hiện dưới các kết quả, ghi "tìm trên Telegram": chọn là mở thành chat mới, để nhắn cho người chưa có trong danh sách.
 - **Chuột phải vào một chat:**
@@ -216,11 +217,11 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
   - **Rời nhóm** (nhóm và kênh). Saved Messages không xoá được từ đây.
 - **Nhóm có topic (forum):** mỗi topic là một tab, có số chưa đọc riêng; `Ctrl+T` / `Ctrl+Y` để đổi topic.
 - **Đổi độ rộng:** kéo thanh dọc giữa danh sách và khung tin (được nhớ). Kéo hẳn sang trái thì danh sách **thu thành cột chữ viết tắt** như Telegram: mỗi chat một ô màu, số chưa đọc cạnh ô, rê chuột để xem tên; kéo ra lại để mở. Cửa sổ quá hẹp (dưới 76 cột với độ rộng mặc định) thì danh sách tự thu gọn; `Ctrl+K` mở lại danh sách đầy đủ cho tới khi chọn xong chat.
-- Chat ghim luôn ở trên cùng; chat lưu trữ (Archived) bị ẩn, giống Telegram.
+- Chat ghim luôn ở trên cùng; chat lưu trữ (Archived) bị ẩn, giống Telegram. Có tin mới thì chat đó hiện lại trong danh sách (trừ khi đang tắt thông báo và tin không nhắc bạn), và `Ctrl+K` tìm được theo tên.
 
 ### Đọc tin
 
-- **Tin của bạn** nằm trong khối nền ấm bên phải, kèm `✓` (đã gửi) hoặc `✓✓` (đã được đọc; trong nhóm là khi có người đọc). Mỗi ngày bắt đầu bằng dòng `─── Hôm nay ───`.
+- **Tin của bạn** nằm trong khối nền ấm bên phải, kèm `◷` (đang gửi), `✓` (đã gửi) hoặc `✓✓` (đã được đọc; trong nhóm là khi có người đọc). Mỗi ngày bắt đầu bằng dòng `─── Hôm nay ───`.
 - **Tin trả lời** có dòng trích dẫn `│ Tên  nội dung` phía trên. **Click vào trích dẫn** để nhảy tới tin gốc (được tô sáng; tin cũ hơn thì app tải đoạn tin quanh nó, `Esc` để về tin mới nhất).
 - **Tin ghim:** dòng *Ghim* ở đầu chat là tin ghim mới nhất (`Ghim 1/3` khi có nhiều). Click để nhảy tới tin đó; click tiếp để đi qua các tin ghim cũ hơn.
 - **Tìm trong chat:** `Ctrl+F` mở ô tìm ở đầu khung chat (ô soạn tin giữ nguyên bản nháp), gõ từ khoá rồi `⏎`; từ khớp được tô màu (không phân biệt hoa thường, có dấu hay không); `↑` `↓` chọn kết quả, `⏎` mở đoạn tin quanh nó, `Esc` đóng. Tối đa 50 kết quả, mới nhất trước.
@@ -235,10 +236,10 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Gửi:** gõ rồi `⏎`. **Xuống dòng:** `⌥⏎` (Alt+Enter) hoặc `Ctrl+J`. Ô soạn cao dần tới 6 dòng rồi cuộn; dán văn bản nhiều dòng giữ nguyên các dòng. Phần lớn terminal gửi `Shift+Enter` giống `Enter`; nếu cài terminal gửi `Shift+Enter` thành `Alt+Enter` (iTerm2, Ghostty, Kitty đều được) thì `Shift+Enter` cũng xuống dòng.
 - **Thông báo và lỗi:** ô bên phải dòng tiêu đề hiện thông báo trong vài giây, tiến độ, và lỗi. Lỗi nằm lại tới khi bấm `Esc` hoặc tới thao tác kế tiếp của bạn, nhưng thông báo mới hơn vẫn hiện đè lên; nội dung dài thì xuống tiếp dòng bên dưới. Lỗi từ Telegram được nói bằng tiếng Việt khi app biết (*Telegram bắt chờ 30 giây*, *Telegram không trả lời*).
 - **Tin không gửi được** quay lại ô soạn đúng như bạn đã gõ, bấm `⏎` để gửi lại; nếu bạn đang soạn tin khác thì nó nằm lại trong chat với nhãn *chưa gửi được*.
-- **Bot:** các nút dưới tin của bot được vẽ ngay dưới tin và bấm được bằng chuột (hoặc chuột phải › *Nút của bot* nếu không dùng chuột): nút hỏi bot thì câu trả lời hiện thành thông báo, hoặc trong một hộp đóng bằng `Esc` khi bot gửi cảnh báo; nút link mở địa chỉ, địa chỉ hiện trên dòng tiêu đề khi rê chuột lên nút; nút chép thì chép nội dung. Bấm lần hai bị bỏ qua cho tới khi bot trả lời. Bàn phím bot đưa ra thay cho việc gõ được vẽ dưới tin cuối: bấm nút nào là gửi chữ của nút đó. Gõ `/` trong chat với bot, hoặc trong nhóm, sẽ gợi ý lệnh của bot (`↑` `↓` chọn, `Tab`/`⏎` chèn lệnh, `⏎` trên lệnh đã gõ đủ thì gửi luôn). Nút cần ứng dụng Telegram (mini app, game, thanh toán, chia sẻ số điện thoại hay vị trí) chỉ báo là chưa làm được.
+- **Bot:** các nút dưới tin của bot được vẽ ngay dưới tin thành nút có viền (rê chuột vào thì nút chuyển màu cam) và bấm được bằng chuột (hoặc chuột phải › *Nút của bot* nếu không dùng chuột): nút hỏi bot thì câu trả lời hiện thành thông báo, hoặc trong một hộp đóng bằng `Esc` khi bot gửi cảnh báo; nút link mở địa chỉ, địa chỉ hiện trên dòng tiêu đề khi rê chuột lên nút; nút chép thì chép nội dung. Bấm lần hai bị bỏ qua cho tới khi bot trả lời. Bàn phím bot đưa ra thay cho việc gõ nằm cố định ngay trên ô soạn tin: bấm nút nào là gửi chữ của nút đó, bấm vào dòng *Bàn phím của bot* để thu gọn hoặc mở lại, lăn chuột để xem thêm khi bàn phím dài hơn cửa sổ. Gõ `/` trong chat với bot, hoặc trong nhóm, sẽ gợi ý lệnh của bot thành danh sách trên ô soạn tin (`↑` `↓` chọn, `Tab`/`⏎` hoặc click để chèn lệnh, `⏎` trên lệnh đã gõ đủ thì gửi luôn). Nút cần ứng dụng Telegram (mini app, game, thanh toán, chia sẻ số điện thoại hay vị trí) chỉ báo là chưa làm được.
 - **Trả lời:** `Ctrl+R` (tin mới nhất), hoặc chọn tin rồi `⏎`, hoặc chuột phải › Trả lời. `Esc` để huỷ.
 - **Emoji:** gõ `:` đầu một từ và ít nhất 2 chữ (`:haha`, `:camon`, `:tim`, `:like`, `:pho`): `←` `→` chọn, `Tab` hoặc `⏎` chèn. Tên có tiếng Anh và tiếng Việt không dấu.
-- **Nhắc tên:** trong nhóm, gõ `@` ở đầu một từ để hiện danh sách thành viên; `↑` `↓` chọn, `Tab` hoặc `⏎` chèn. Người không có username vẫn nhận được thông báo. Vài nhóm lớn ẩn danh sách thành viên; khi đó app báo không đọc được.
+- **Nhắc tên:** trong nhóm, gõ `@` ở đầu một từ để hiện danh sách thành viên trên ô soạn tin; `↑` `↓` hoặc chuột để chọn, `Tab`, `⏎` hoặc click để chèn. Tên đã tag có màu cam trong ô soạn tin: người đó sẽ nhận được thông báo, kể cả khi không có username. Vài nhóm lớn ẩn danh sách thành viên; khi đó app báo không đọc được.
 - **Định dạng** (gõ ký hiệu, giống Telegram):
 
   | Gõ | Kết quả |
@@ -259,7 +260,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 
   Ảnh jpg/png dưới 10 MB gửi dạng ảnh; mp4/mov/m4v gửi dạng video xem được ngay trong Telegram (thời lượng và khung hình đọc từ tệp, có ảnh bìa nếu máy cài `ffmpeg`); còn lại dạng tệp. Ảnh và video gộp chung album. Nhiều tệp được gộp thành album tối đa 10, chú thích ở tệp đầu. Đang trả lời một tin thì tệp gửi kèm làm trả lời. Trong lúc gửi, thanh tiêu đề hiện đã gửi được bao nhiêu (phần trăm và MB); tệp vượt giới hạn của Telegram (2000 MB, 4000 MB với Premium) bị từ chối ngay, trước khi tải lên. `Ctrl+X` huỷ lần gửi đang chạy (album trước đó của cùng lần gửi đã đi thì vẫn ở lại). Trên Linux hộp chọn tệp cần `zenity` hoặc `kdialog`.
 - **Gửi vị trí:** `/position 10.7769, 106.7009` (hoặc `/vitri`), hoặc dán link Google Maps có toạ độ.
-- **Nháp:** chữ gõ dở được giữ riêng cho từng chat và topic khi bạn chuyển đi; thoát app thì mất.
+- **Nháp:** chữ gõ dở được giữ riêng cho từng chat và topic khi bạn chuyển đi và cả khi thoát app (nằm ở `~/.config/bonagram/drafts.json`, chỉ trên máy này).
 
 ### Thao tác trên tin
 
@@ -308,7 +309,9 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 
 **Vị trí** hiện thành một dòng có link *Mở bản đồ ↗* (Google Maps).
 
-**Tin thoại:** `⏎` tải về và mở bằng ứng dụng hệ thống; QuickTime trên macOS thường không phát được định dạng `.ogg` này.
+**Tin thoại:** `⏎` hoặc click là phát, trong lúc nghe vẫn dùng app bình thường; `Ctrl+X`, đóng chat hoặc phát tin khác thì dừng. Trình phát là [mpv](https://mpv.io), `afplay` có sẵn của macOS (cần macOS đời mới cho định dạng này) hoặc `ffplay` (nằm trong ffmpeg), máy có cái nào phát được thì dùng cái đó; không có cái nào thì mở bằng ứng dụng hệ thống.
+
+**Bình chọn:** các lựa chọn được vẽ dưới câu hỏi; click là bỏ phiếu ngay, click lại lựa chọn của mình là rút phiếu (hoặc chuột phải › *Bỏ phiếu* nếu không dùng chuột). Phần trăm hiện khi bạn đã bỏ phiếu hoặc bình chọn đã đóng, và cập nhật theo phiếu của người khác. Dòng dưới các lựa chọn cho biết người khác có thấy bạn chọn gì không (*công khai* / *ẩn danh*) và có được *chọn nhiều* không. Câu đố đã trả lời thì không đổi được. Chưa tạo được bình chọn mới.
 
 ## ⚡ Phím tắt và chuột
 
@@ -339,10 +342,10 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 | `Ctrl+R` | Trả lời tin mới nhất |
 | `Ctrl+O` | Chọn tệp để gửi |
 | `Ctrl+V` | Đính kèm ảnh trong clipboard |
-| `Ctrl+X` | Huỷ gửi / tải tệp đang chạy |
+| `Ctrl+X` | Huỷ gửi / tải tệp đang chạy, hoặc dừng tin thoại đang phát |
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Di chuyển trong ô soạn |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Hoàn tác / xoá một từ / xoá tới đầu dòng |
-| `:tên` / `@tên` | Gợi ý emoji / nhắc tên |
+| `:tên` / `@tên` | Gợi ý emoji / nhắc tên: `↑` `↓` chọn, `Tab`/`⏎` hoặc click để chèn, `Esc` đóng |
 | `/` | Lệnh của bot (trong chat với bot hoặc trong nhóm) |
 | `Esc` | Huỷ trả lời, huỷ sửa, bỏ tệp đã chọn; cất dòng lỗi. Khi không còn gì để huỷ, `Esc` đóng chat đang mở: khung bên phải quay về màn hình "chọn một chat", tin nhắn khuất khỏi màn hình (bản nháp được giữ) |
 
@@ -443,8 +446,9 @@ set -g mouse on
 |---|---|
 | Báo `API_ID_INVALID` | `api_id`/`api_hash` sai: sửa trong `~/.config/bonagram/env` hoặc xoá file đó để nhập lại |
 | Kẹt khi kết nối | Kiểm tra mạng và VPN. App chưa hỗ trợ proxy |
+| *● Mất kết nối, đang nối lại…* ở dòng dưới cùng | App mất kết nối tới Telegram và đang tự nối lại. Tin gửi trong lúc này mang dấu `◷` cho tới khi gửi xong; tin bị lỡ được tải lại khi có mạng |
 | Số điện thoại báo sai | Số bắt đầu bằng `0` bị đổi thành `+84…`; số nước khác gõ đủ `+<mã quốc gia>…` |
-| Không thấy chat lưu trữ | Chủ ý: chat Archived bị ẩn |
+| Không thấy chat lưu trữ | Chủ ý: chat Archived bị ẩn cho tới khi có tin mới; `Ctrl+K` tìm được theo tên |
 | Ảnh không hiện hoặc méo | Đặt `BONAGRAM_IMAGES=blocks`. Trong tmux ảnh luôn là khối màu |
 | Màu sai, xám xịt | Terminal không có màu 24-bit: kiểm tra `echo $COLORTERM` hoặc đổi terminal |
 | Biểu tượng trong menu hiện ô vuông | Đặt font terminal là một Nerd Font, hoặc `BONAGRAM_ICONS=off` |
@@ -458,9 +462,9 @@ set -g mouse on
 
 ## 🚧 Giới hạn
 
-**Chưa hỗ trợ:** gửi tin thoại, sticker, GIF; phát tin thoại trong app; chat bí mật (secret chat), cuộc gọi, story; mini app, game, thanh toán và chế độ inline (`@bot chữ`) của bot; xem chat lưu trữ; proxy; nhiều tài khoản cùng lúc (đổi tài khoản: xoá `session.json`).
+**Chưa hỗ trợ:** gửi tin thoại, sticker, GIF; tạo bình chọn; chat bí mật (secret chat), cuộc gọi, story; mini app, game, thanh toán và chế độ inline (`@bot chữ`) của bot; danh sách chat lưu trữ; proxy; nhiều tài khoản cùng lúc (đổi tài khoản: xoá `session.json`).
 
-**Thay đổi làm trên máy khác** được cập nhật trực tiếp với tin mới, tin bị sửa, reaction và trạng thái đã đọc. Riêng các thay đổi sau chỉ hiện khi mở lại chat hoặc app: ghim/bỏ ghim tin hay chat, tắt thông báo, chat lưu trữ có tin mới. Tin bị người khác xoá **cố ý** vẫn được giữ, có nhãn *đã xoá*, kể cả sau khi mở lại app nhờ [nhật ký tin nhắn](#nhật-ký-tin-nhắn).
+**Thay đổi làm trên máy khác** được cập nhật trực tiếp với tin mới, tin bị sửa, reaction, trạng thái đã đọc, phiếu bình chọn, tắt thông báo, chat ghim và chat lưu trữ. Riêng ghim/bỏ ghim một *tin nhắn* chỉ hiện khi mở lại chat. Tin bị người khác xoá **cố ý** vẫn được giữ, có nhãn *đã xoá*, kể cả sau khi mở lại app nhờ [nhật ký tin nhắn](#nhật-ký-tin-nhắn).
 
 **Dữ liệu được tải:** tối đa 1.000 chat; mỗi lần mở chat 40 tin gần nhất, cuộn lên tải thêm tới `BONAGRAM_MAX_MESSAGES` (tối đa 5.000); tối đa 100 topic mỗi nhóm forum; 20 tin ghim mỗi chat.
 

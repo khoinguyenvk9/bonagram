@@ -98,6 +98,9 @@ func (m *model) setContent(rows []string) {
 
 func nameStyle(name string) lipgloss.Style { return fg(nameColour(name)).Bold(true) }
 
+// pendingMark stands where ✓ will be while Telegram has not taken the message yet (no answer, or no connection).
+const pendingMark = "◷"
+
 // followUp: same author within a few minutes of the previous message, shown without a name/time line.
 // ticks is the read mark of the run of own messages starting at ls[i] (only its first row has a time):
 // ✓✓ once the other side read all of them, ✓ before. None in Saved Messages and channel posts.
@@ -105,14 +108,21 @@ func (m *model) ticks(ls []line, i int) string {
 	if m.cur == m.selfKey {
 		return ""
 	}
-	read, ro := true, m.readOut()
+	read, sent, ro := true, true, m.readOut()
 	for j := i; j < len(ls) && (j == i || (ls[j].out && followUp(ls[j], &ls[j-1]))); j++ {
 		if ls[j].msg != nil && ls[j].msg.Post {
 			return ""
 		}
-		read = read && ls[j].id != 0 && ls[j].id <= ro
+		if ls[j].failed { // "chưa gửi được" says it
+			return ""
+		}
+		sent = sent && ls[j].id != 0
+		read = read && ls[j].id <= ro
 	}
-	if read {
+	switch {
+	case !sent:
+		return " " + ink(cMuted, pendingMark)
+	case read:
 		return " " + ink(cAccent, "✓✓")
 	}
 	return " " + ink(cMuted, "✓")
@@ -146,6 +156,7 @@ func fit(s string, w int) string {
 // render rebuilds the message view and remembers where each message starts.
 func (m *model) render() {
 	if m.cur == "" { // nothing of the chat that was open may stay: the mouse code reads the rows, links and marking
+		m.setKeyboard(nil)
 		m.lineAt, m.hits, m.nLines, m.quoteAt = m.lineAt[:0], m.hits[:0], 0, m.quoteAt[:0]
 		m.links, m.rows, m.rowSel, m.hover, m.txt = m.links[:0], nil, nil, "", selection{}
 		m.setContent(strings.Split(strings.Repeat("\n", max(m.vp.Height/2-1, 0))+lipgloss.PlaceHorizontal(m.vp.Width, lipgloss.Center,
@@ -159,6 +170,7 @@ func (m *model) render() {
 	ls := m.lines()
 	m.newRow = -1
 	if len(ls) == 0 { // an empty view says why it is empty: a blank one looked like a hang on a slow network
+		m.setKeyboard(nil)
 		text := "Chưa có tin nhắn"
 		if _, loaded := m.msgs[m.mk()]; m.opening == m.cur {
 			text = "Đang tải tin nhắn…"
@@ -218,7 +230,7 @@ func (m *model) render() {
 		if head {
 			runStart = i
 		}
-		if head || len(prev.reacts) > 0 || hasInline(prev) { // a follow-up keeps clear of the reactions or buttons above it
+		if head || len(prev.reacts) > 0 || hasInline(prev) || pollOf(prev) != nil { // a follow-up keeps clear of the reactions, buttons or poll above it
 			out, outSel = append(out, ""), append(outSel, cols{})
 		}
 		m.lineAt = append(m.lineAt, len(out))
@@ -275,15 +287,23 @@ func (m *model) render() {
 			}
 			bubble = min(bubble, cw)
 		}
+		var btns []linkSpan // what can be clicked under the message, by row of the block
+		add := func(drawn []string, spans []linkSpan) {
+			for _, s := range spans {
+				s.row += len(block)
+				btns = append(btns, s)
+			}
+			block = append(block, drawn...)
+		}
+		if p := pollOf(&l); p != nil {
+			add(drawPoll(p, bw, pollURL+strconv.Itoa(l.id)+":", m.hover))
+		}
 		if len(l.reacts) > 0 {
 			block = append(block, reactionLine(l.reacts, bw))
 		}
-		btnAt, btns := len(block), []linkSpan(nil) // a bot's buttons under its message (bot.go)
-		if hasInline(&l) {
+		if hasInline(&l) { // a bot's buttons (bot.go)
 			rows, _ := botRows(l.msg)
-			var drawn []string
-			drawn, btns = drawBotRows(rows, bw, botURL+strconv.Itoa(l.id)+":", m.hover)
-			block = append(block, drawn...)
+			add(drawBotRows(rows, botRowsWidth(rows, bw), 0, botURL+strconv.Itoa(l.id)+":", m.hover))
 		}
 		switch {
 		case lastOwn: // the time and ✓✓ under the last of a run
@@ -327,7 +347,7 @@ func (m *model) render() {
 				mark.x0, mark.x1 = mark.x0+codePad, toRowEnd // not measured here: that cost a third more per render (BenchmarkRender500)
 			}
 			for _, s := range btns {
-				if s.row == bi-btnAt {
+				if s.row == bi {
 					shift := gutter
 					if l.out { // drawn flush right, below
 						shift += max(cw-ansi.StringWidth(b), 0)
@@ -348,17 +368,6 @@ func (m *model) render() {
 			out, outSel = append(out, row), append(outSel, mark)
 		}
 	}
-	if kb := keyboardOf(ls, byID, c.key[0] == 'u', m.kbUsed[m.mk()]); kb != nil && !m.detached[m.mk()] { // the keyboard a bot offers: under the last message
-		rows, _ := botRows(kb.msg)
-		drawn, spans := drawBotRows(rows, bw, botURL+strconv.Itoa(kb.id)+":", m.hover)
-		out, outSel = append(out, ""), append(outSel, cols{})
-		for _, s := range spans {
-			names = append(names, linkSpan{len(out) + s.row, gutter + s.x0, gutter + s.x1, s.url})
-		}
-		for _, d := range drawn {
-			out, outSel = append(out, "  "+d), append(outSel, cols{})
-		}
-	}
 	m.nLines = len(out)
 	m.rows, m.rowSel = out, outSel
 	m.links = m.links[:0]
@@ -366,6 +375,11 @@ func (m *model) render() {
 		m.links = append(m.links, linkSpans(r, row)...)
 	}
 	m.links = append(m.links, names...)
+	var kb *line // the keyboard a bot offers: above the message box
+	if !m.detached[m.mk()] {
+		kb = keyboardOf(ls, byID, c.key[0] == 'u', m.kbUsed[m.mk()])
+	}
+	m.setKeyboard(kb)
 	stick := m.vp.AtBottom()
 	m.paintContent()
 	if stick {
@@ -515,11 +529,14 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 	cw := max(w-2*listPad, 4) // bar + spaces on the left, as many on the right
 	when := shortTime(c.date, now)
 	tick := "" // ✓ sent, ✓✓ read: like Telegram, by the time of a chat whose newest message is ours
-	if c.lastOut {
+	switch {
+	case !c.lastOut:
+	case c.lastID == 0:
+		tick = ink(cMuted, pendingMark) + " "
+	case c.lastID <= c.readOut:
+		tick = ink(cAccent, "✓✓") + " "
+	default:
 		tick = ink(cMuted, "✓") + " "
-		if c.lastID != 0 && c.lastID <= c.readOut {
-			tick = ink(cAccent, "✓✓") + " "
-		}
 	}
 	badge := ""
 	if c.unread > 0 {
@@ -528,6 +545,9 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 			n = "99+"
 		}
 		badge = " " + chip(cBg, cAccent, " "+n+" ", true)
+	}
+	if c.mentions > 0 { // somebody wrote to you there: worth a look even in a muted group
+		badge = " " + chip(cAccent, cWarm, " @ ", true) + badge
 	}
 	// the time on the first row, the unread count under it, on the right like Telegram
 	name := fit(c.title, max(cw-ansi.StringWidth(when)-ansi.StringWidth(tick)-1, 1))
@@ -728,6 +748,8 @@ func (m model) composeBox(w int) []string {
 // hints is the bottom row: the keys of what is open, as key caps, in the platform's spelling.
 func (m model) hints(w int) string {
 	type hint struct{ key, what string }
+	n, _, _ := m.picks()
+	picking := n > 0
 	hs := []hint{{"enter", "gửi"}, {"alt+enter", "xuống dòng"}, {"", "chuột phải: thao tác"}, {"F1", "trợ giúp"}, {"esc", "đóng"}} // Esc last: the first to go in a narrow window
 	switch {
 	case m.fw != nil:
@@ -738,6 +760,12 @@ func (m model) hints(w int) string {
 		hs = []hint{{"↑↓", "chọn chat"}, {"enter", "mở"}, {"esc", "đóng"}}
 	case m.browse:
 		hs = []hint{{"esc", "thoát"}, {"↑↓", "chọn tin"}, {"enter", "trả lời"}, {"E", "sửa"}, {"D", "xoá"}, {"R", "react"}, {"F", "chuyển tiếp"}, {"", "chuột phải: thêm"}}
+	case picking:
+		does := "chèn"
+		if m.cmdWhole() {
+			does = "gửi"
+		}
+		hs = []hint{{"↑↓", "chọn"}, {"enter", does}, {"esc", "đóng"}}
 	case m.reply != nil || m.edit != nil:
 		hs = []hint{{"enter", "gửi"}, {"alt+enter", "xuống dòng"}, {"esc", "huỷ"}}
 	}
@@ -747,8 +775,14 @@ func (m model) hints(w int) string {
 			what = "huỷ tải"
 		}
 		hs = append([]hint{{"ctrl+x", what}}, hs...)
+	} else if m.voice != nil {
+		hs = append([]hint{{"ctrl+x", "dừng phát"}}, hs...)
 	}
 	out, used := "", 0
+	if m.conn.down(time.Now()) { // the one row that is there in every mode
+		out = ink(cErr, "● Mất kết nối, đang nối lại…")
+		used = ansi.StringWidth(out)
+	}
 	for _, h := range hs { // whole hints only: one cut in the middle ("chuyể…") read as a typo
 		var part string
 		switch {
@@ -870,6 +904,12 @@ func (m model) View() string {
 		}
 		right = append(right, paint(l, rw, cFg, cSurface))
 	}
+	if m.kbH > 0 {
+		drawn, _ := m.drawKeyboard(max(rw-2*gutter, 1))
+		for _, d := range drawn {
+			right = append(right, paint("  "+d, rw, cFg, cSurface))
+		}
+	}
 	if bar := m.barText(); bar != "" {
 		right = append(right, paint("  "+ink(cMuted, cut(bar, rw-6)), rw, cFg, cSurface))
 	}
@@ -894,6 +934,7 @@ func (m model) View() string {
 			rows[i] += paint("", rw, cFg, cSurface)
 		}
 	}
+	m.overlayPicks(rows)
 	m.railTip(rows)
 	if m.menu != nil {
 		m.overlayMenu(rows)

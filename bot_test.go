@@ -33,6 +33,15 @@ func botCell(t *testing.T, m *model, label string) (x, y int) {
 			}
 		}
 	}
+	for y := m.msgY() + m.vp.Height; y < m.barY(); y++ { // the bot's keyboard above the box
+		for x := m.side + 1; x < m.w; x++ {
+			if addr, ok := strings.CutPrefix(m.kbAt(x, y), botURL); ok {
+				if b, _, ok := m.botAt(addr); ok && b.label == label {
+					return x, y
+				}
+			}
+		}
+	}
 	t.Fatalf("no button %q on screen: %+v", label, m.links)
 	return 0, 0
 }
@@ -125,7 +134,7 @@ func TestBotButtonsUnderAMessage(t *testing.T) {
 	}
 }
 
-// The bot's own keyboard sits under the last message; a button sends its text exactly as the bot wrote it
+// The bot's own keyboard sits above the message box; a button sends its text exactly as the bot wrote it
 // (bots compare it), leaves the message box alone, and a single-use keyboard goes away.
 func TestBotKeyboardSendsItsText(t *testing.T) {
 	row := tg.KeyboardButtonRow{Buttons: []tg.KeyboardButton{
@@ -152,10 +161,8 @@ func TestBotKeyboardSendsItsText(t *testing.T) {
 	if m.in.Value() != "nháp" {
 		t.Fatalf("the draft was touched: %q", m.in.Value())
 	}
-	for _, l := range m.links {
-		if strings.HasPrefix(l.url, botURL) {
-			t.Fatal("a single-use keyboard stays after it was used")
-		}
+	if strings.Contains(plainView(m), "Số điện thoại") || m.kbH != 0 {
+		t.Fatal("a single-use keyboard stays after it was used")
 	}
 }
 
@@ -199,7 +206,7 @@ func TestBotCommandSuggestions(t *testing.T) {
 	}
 	n := a.rec.count()
 	a.send(cmdsMsg{key: "u1", cmds: []botCmd{{"/start", "Bắt đầu"}, {"/help", "Trợ giúp"}, {"/huy", ""}}})
-	if v := plainView(a.m()); !strings.Contains(v, "▸/start◂ Bắt đầu") || !strings.Contains(v, "/help") {
+	if v := plainView(a.m()); !strings.Contains(v, "/start") || !strings.Contains(v, "Bắt đầu") || !strings.Contains(v, "/help") {
 		t.Fatalf("the commands are suggested:\n%s", v)
 	}
 	frameOK(t, *a.m())

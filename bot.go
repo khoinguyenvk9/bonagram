@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,7 +15,7 @@ import (
 )
 
 // bot.go: what a bot adds to a chat. The buttons under its messages (inline keyboard), the keyboard it offers
-// in place of typing (reply keyboard, drawn under the last message), and its commands, suggested after "/".
+// in place of typing (reply keyboard, fixed above the message box), and its commands, suggested after "/".
 
 // botURL starts the address of a bot button in m.links: "bot:<message id>:<n>", n counting the buttons of that
 // message row by row. Like a sender's name it is hovered and clicked through the link code and never leaves
@@ -23,7 +24,6 @@ const botURL = "bot:"
 
 const (
 	pressWait = 30 * time.Second // how long a pressed button waits for the bot's answer
-	cmdShow   = 5                // commands shown at once in the bar
 
 	errBotTimeout = "BOT_RESPONSE_TIMEOUT" // the bot did not answer the press in time
 )
@@ -103,33 +103,243 @@ func hasInline(l *line) bool {
 	return inline && len(rows) > 0
 }
 
-// drawBotRows draws the rows of buttons in w columns; the spans say where each one is (row counted from the
-// first row drawn, columns from its start) and carry addr plus the button's number.
-func drawBotRows(rows [][]botBtn, w int, addr, hover string) (out []string, spans []linkSpan) {
-	n := 0
-	for r, row := range rows {
-		each := max((w-(len(row)-1))/len(row)-2, 1) // what a label may take for the whole row to fit
+const btnH = 2 // rows a row of buttons takes: the border above it and the labels; the last border comes on top
+
+// botRowsWidth is how wide the rows of buttons want to be, at most w: every button of the fullest row as wide as
+// its widest label, with a blank on each side.
+func botRowsWidth(rows [][]botBtn, w int) int {
+	total := 0
+	for _, row := range rows {
+		each := 0
+		for _, b := range row {
+			each = max(each, ansi.StringWidth(b.label))
+		}
+		total = max(total, len(row)*(each+3)+1)
+	}
+	return min(total, w)
+}
+
+// drawBotRows draws the rows of buttons as a grid w columns wide: the buttons of a row are equally wide and
+// neighbours share the border between them. The spans say where they are (row counted from the first one drawn,
+// columns from its start) and carry addr plus the button's number, counted from n.
+func drawBotRows(rows [][]botBtn, w, n int, addr, hover string) (out []string, spans []linkSpan) {
+	type cell struct {
+		x0, x1 int // its left and right border
+		line   string
+	}
+	// lines draws one border row: above are the buttons over it, below those under it
+	lines := func(above, below []cell) string {
 		var b strings.Builder
-		x := 0
+		was := ""
+		for x := range w {
+			col, up, down := cBorder, false, false
+			for _, c := range slices.Concat(above, below) {
+				if x >= c.x0 && x <= c.x1 && (col == cBorder || c.line == cAccent) { // the button under the mouse wins a shared border, then a coloured one
+					col = c.line
+				}
+			}
+			for _, c := range above {
+				up = up || x == c.x0 || x == c.x1
+			}
+			for _, c := range below {
+				down = down || x == c.x0 || x == c.x1
+			}
+			if col != was {
+				b.WriteString(seq('f', col))
+				was = col
+			}
+			b.WriteString(corner(up, down, x > 0, x < w-1))
+		}
+		return b.String() + "\x1b[0m"
+	}
+	var above []cell
+	for _, row := range rows {
+		var cells []cell
+		var mid strings.Builder
 		for i, bt := range row {
-			if i > 0 {
-				b.WriteByte(' ')
-				x++
+			c := cell{i * (w - 1) / len(row), (i + 1) * (w - 1) / len(row), cBorder}
+			url, text := addr+strconv.Itoa(n), ink
+			if bt.colour != cFg { // the bot asked for a colour
+				c.line = bt.colour
 			}
-			text, url := cut(bt.label, each), addr+strconv.Itoa(n)
-			bg := cBoost
 			if url == hover {
-				bg = cWarm
+				c.line, text = cAccent, inkB
 			}
-			b.WriteString(chip(bt.colour, bg, " "+text+" ", url == hover))
-			wd := ansi.StringWidth(text) + 2
-			spans = append(spans, linkSpan{r, x, x + wd, url})
-			x += wd
+			left := c.line
+			if i > 0 && (c.line == cBorder || cells[i-1].line == cAccent) {
+				left = cells[i-1].line
+			}
+			in := max(c.x1-c.x0-1, 0)
+			label := cut(bt.label, max(in-2, min(in, 1)))
+			pad := (in - ansi.StringWidth(label)) / 2
+			mid.WriteString(ink(left, "│") + strings.Repeat(" ", max(pad, 0)) + text(bt.colour, label) + strings.Repeat(" ", max(in-pad-ansi.StringWidth(label), 0)))
+			cells = append(cells, c)
+			for r := range btnH {
+				spans = append(spans, linkSpan{len(out) + r, c.x0, c.x1, url})
+			}
 			n++
 		}
-		out = append(out, b.String())
+		out = append(out, lines(above, cells), mid.String()+ink(cells[len(cells)-1].line, "│"))
+		above = cells
+	}
+	if len(rows) > 0 {
+		out = append(out, lines(above, nil))
 	}
 	return out, spans
+}
+
+// corner is the border character that joins lines going up, down, left and right.
+func corner(up, down, left, right bool) string {
+	switch {
+	case !up && !down:
+		return "─"
+	case up && down && left && right:
+		return "┼"
+	case up && down && right:
+		return "├"
+	case up && down:
+		return "┤"
+	case down && left && right:
+		return "┬"
+	case up && left && right:
+		return "┴"
+	case down && right:
+		return "╭"
+	case down:
+		return "╮"
+	case right:
+		return "╰"
+	}
+	return "╯"
+}
+
+// The keyboard a bot offers stays above the message box, under a title row that folds it.
+
+const (
+	kbRoom  = 8     // rows the messages keep: a keyboard takes only what is left
+	kbTitle = "kb:" // the address of the title row, as if it were a button
+)
+
+// setKeyboard finds the keyboard on offer in the open view (nil: none) and makes room for it.
+func (m *model) setKeyboard(l *line) {
+	id, had := 0, m.kbID
+	var rows [][]botBtn
+	if l != nil {
+		id = l.id
+		rows, _ = botRows(l.msg)
+	}
+	if id != had {
+		m.kbTop = 0
+	}
+	if len(rows) == 0 && len(m.kbRows) == 0 {
+		return
+	}
+	m.kbID, m.kbRows = id, rows
+	bottom := m.vp.AtBottom()
+	m.layout()
+	if bottom {
+		m.vp.GotoBottom()
+	}
+}
+
+// fitKeyboard decides how many rows of buttons are shown when free rows are left for them and the messages.
+func (m *model) fitKeyboard(free int) {
+	m.kbShown, m.kbH = 0, 0
+	if free -= kbRoom; len(m.kbRows) == 0 || free < 1 {
+		return
+	}
+	if !m.kbFold[m.mk()] {
+		m.kbShown = max(min(len(m.kbRows), (free-2)/btnH), 0)
+	}
+	m.kbTop = max(min(m.kbTop, len(m.kbRows)-m.kbShown), 0)
+	if m.kbH = 1; m.kbShown > 0 {
+		m.kbH += btnH*m.kbShown + 1
+	}
+}
+
+func (m *model) foldKeyboard() {
+	if m.kbFold == nil {
+		m.kbFold = map[string]bool{}
+	}
+	mk, bottom := m.mk(), m.vp.AtBottom()
+	m.kbFold[mk] = !m.kbFold[mk]
+	m.layout()
+	if bottom {
+		m.vp.GotoBottom()
+	}
+}
+
+// barY is the row under the messages and the keyboard: the row above the box when there is one, else the box.
+func (m *model) barY() int { return m.msgY() + m.vp.Height + m.kbH }
+
+// drawKeyboard draws the title row over w columns and the buttons, as wide as they need, under it; the spans are counted from the title row.
+func (m *model) drawKeyboard(w int) (out []string, spans []linkSpan) {
+	mark, more := "▾", ""
+	switch {
+	case m.kbFold[m.mk()]:
+		mark = "▸"
+	case m.kbShown == 0:
+		more = "  ·  cửa sổ quá thấp"
+	case m.kbShown < len(m.kbRows):
+		more = "  ·  hàng " + strconv.Itoa(m.kbTop+1) + "–" + strconv.Itoa(m.kbTop+m.kbShown) + "/" + strconv.Itoa(len(m.kbRows)) + ", cuộn để xem thêm"
+	}
+	col := cMuted
+	if m.hover == kbTitle {
+		col = cFg
+	}
+	title := cut("Bàn phím của bot"+more, w-2)
+	out = append(out, ink(cAccent, mark)+" "+ink(col, title)+" "+ink(cDivider, strings.Repeat("─", max(w-3-ansi.StringWidth(title), 0))))
+	n := 0
+	for _, r := range m.kbRows[:m.kbTop] {
+		n += len(r)
+	}
+	drawn, at := drawBotRows(m.kbRows[m.kbTop:m.kbTop+m.kbShown], botRowsWidth(m.kbRows, w), n, botURL+strconv.Itoa(m.kbID)+":", m.hover)
+	spans = append(spans, linkSpan{0, 0, w, kbTitle})
+	for _, s := range at {
+		s.row++
+		spans = append(spans, s)
+	}
+	return append(out, drawn...), spans
+}
+
+// kbAt is the address of what is at a screen cell of the keyboard, "" when nothing.
+func (m *model) kbAt(x, y int) string {
+	r, c := y-m.msgY()-m.vp.Height, x-m.side-1-gutter
+	if r < 0 || r >= m.kbH {
+		return ""
+	}
+	_, spans := m.drawKeyboard(max(m.vp.Width-2*gutter, 1))
+	for _, s := range spans {
+		if s.row == r && c >= s.x0 && c < s.x1 {
+			return s.url
+		}
+	}
+	return ""
+}
+
+// kbMouse handles the wheel and the left button over the keyboard. Like the buttons of the box, one acts when the
+// mouse is let go on it.
+func (m *model) kbMouse(e tea.MouseMsg) tea.Cmd {
+	url := m.kbAt(e.X, e.Y)
+	switch {
+	case e.Button == tea.MouseButtonWheelUp:
+		m.kbTop = max(m.kbTop-1, 0)
+	case e.Button == tea.MouseButtonWheelDown:
+		m.kbTop = max(min(m.kbTop+1, len(m.kbRows)-m.kbShown), 0)
+	case e.Action == tea.MouseActionPress && e.Button == tea.MouseButtonLeft:
+		m.kbDown = url
+	case e.Action == tea.MouseActionRelease:
+		down := m.kbDown
+		if m.kbDown = ""; url == "" || url != down {
+			return nil
+		}
+		if url == kbTitle {
+			m.foldKeyboard()
+			return nil
+		}
+		return m.pressBot(strings.TrimPrefix(url, botURL))
+	}
+	return nil
 }
 
 // keyboardOf is the message whose reply keyboard is on offer: the newest one from somebody else that says
@@ -158,12 +368,18 @@ func keyboardOf(ls []line, byID map[int]*line, private bool, used int) *line {
 	return nil
 }
 
+// inApp says that a link's address is the app's own: a sender's name, a bot's button, the title of
+// its keyboard, a poll's option.
+func inApp(url string) bool {
+	return strings.HasPrefix(url, senderURL) || strings.HasPrefix(url, botURL) || strings.HasPrefix(url, pollURL) || url == kbTitle
+}
+
 // hoverText is what the title bar says about the link under the mouse: its address, for a bot's button the
 // address it opens, and nothing for a name or a button that opens none (their addresses are the app's own).
 func (m model) hoverText() string {
 	addr, bot := strings.CutPrefix(m.hover, botURL)
 	if !bot {
-		if strings.HasPrefix(m.hover, senderURL) {
+		if inApp(m.hover) {
 			return ""
 		}
 		return m.hover
@@ -422,12 +638,7 @@ func filterCmds(all []botCmd, q string) []botCmd {
 }
 
 func (m *model) setCmds(cs []botCmd) {
-	had := len(m.cc) > 0
 	m.cc, m.csel = cs, 0
-	if had != (len(cs) > 0) {
-		m.layout()
-	}
-	m.render()
 }
 
 // cmdCheck runs after the input changed: suggests the bot's commands while a "/word" is being typed. The
@@ -482,7 +693,7 @@ func (m *model) cmdKey(s string) bool {
 	case "down":
 		m.csel = (m.csel + 1) % len(m.cc)
 	case "tab", "enter":
-		if q, _ := cmdToken(m.in.Value(), m.in.Position()); s == "enter" && "/"+q == m.cc[m.csel].cmd {
+		if s == "enter" && m.cmdWhole() {
 			m.setCmds(nil)
 			return false
 		}
@@ -494,8 +705,13 @@ func (m *model) cmdKey(s string) bool {
 	default:
 		return false
 	}
-	m.render()
 	return true
+}
+
+// cmdWhole says that the chosen command is typed in full already.
+func (m *model) cmdWhole() bool {
+	q, _ := cmdToken(m.in.Value(), m.in.Position())
+	return len(m.cc) > 0 && "/"+q == m.cc[m.csel].cmd
 }
 
 // takeCmd replaces the "/word" before the cursor by the command.
@@ -506,22 +722,4 @@ func (m *model) takeCmd(c botCmd) {
 	m.in.SetValue(out + strings.TrimLeft(string(rs[pos:]), " "))
 	m.in.SetCursor(len([]rune(out)))
 	m.setCmds(nil)
-}
-
-func cmdBar(cs []botCmd, sel int) string {
-	from := max(0, min(sel-2, len(cs)-cmdShow))
-	var b strings.Builder
-	for i := from; i < min(from+cmdShow, len(cs)); i++ {
-		name := cs[i].cmd
-		if i == sel {
-			if name = "▸" + name + "◂"; cs[i].desc != "" {
-				name += " " + cs[i].desc
-			}
-		}
-		if i > from {
-			b.WriteString(" · ")
-		}
-		b.WriteString(name)
-	}
-	return b.String() + "   (↑↓ chọn · Tab/Enter chèn · Esc đóng)"
 }

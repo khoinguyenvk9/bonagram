@@ -42,8 +42,8 @@ func TestListReadMarks(t *testing.T) {
 	if r := row(chat{key: "u1", title: "Đạt", last: "alo", date: int(now.Unix()), lastID: 9, readOut: 9}); strings.Contains(r, "✓") {
 		t.Fatalf("their message has no tick: %q", r)
 	}
-	if r := row(chat{key: "u1", title: "Đạt", last: "Bạn: alo", lastOut: true}); !strings.Contains(r, "✓") || strings.Contains(r, "✓✓") {
-		t.Fatalf("not numbered yet: one tick: %q", r)
+	if r := row(chat{key: "u1", title: "Đạt", last: "Bạn: alo", lastOut: true}); !strings.Contains(r, pendingMark) || strings.Contains(r, "✓") {
+		t.Fatalf("not taken by Telegram yet: no tick: %q", r)
 	}
 	long := row(chat{key: "u1", title: strings.Repeat("Tên rất dài ", 6), date: int(now.Unix()), lastOut: true, lastID: 1, readOut: 1})
 	for _, l := range strings.Split(long, "\n") {
@@ -52,17 +52,20 @@ func TestListReadMarks(t *testing.T) {
 		}
 	}
 
-	// the flow: send → ✓, numbered → still ✓, read on the other side → ✓✓; Saved Messages never has ticks
+	// the flow: send → ◷, numbered → ✓, read on the other side → ✓✓; Saved Messages never has ticks
 	a := newActionModel(t)
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	m := a.m()
 	m.in.SetValue("chào")
 	a.set(m)
 	a.send(tea.KeyMsg{Type: tea.KeyEnter})
-	if r := listRow(t, a.m(), "Đạt"); !strings.Contains(r, "✓") || strings.Contains(r, "✓✓") {
-		t.Fatalf("just sent: %q", r)
+	if r := listRow(t, a.m(), "Đạt"); !strings.Contains(r, pendingMark) || strings.Contains(r, "✓") {
+		t.Fatalf("on its way: %q", r)
 	}
 	a.send(sentMsg{mk: "u1", text: "chào", id: 40})
+	if r := listRow(t, a.m(), "Đạt"); !strings.Contains(r, "✓") || strings.Contains(r, "✓✓") {
+		t.Fatalf("sent: %q", r)
+	}
 	a.send(readOutMsg{key: "u1", id: 40})
 	if r := listRow(t, a.m(), "Đạt"); !strings.Contains(r, "✓✓") {
 		t.Fatalf("read by Đạt: %q", r)

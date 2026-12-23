@@ -25,7 +25,17 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - Notices: an error no longer hides what comes after it, a long one continues on a second row, and Telegram's wait and time-out errors are said in Vietnamese.
 - Opening a chat, searching and loading older messages give up after 30 seconds without an answer instead of waiting for ever; an empty chat says whether it is loading, failed or really empty.
 - Fixed: the photo of an old message could not be opened once its file reference had expired.
-- Bots: the buttons under a bot's message can be clicked (the bot's answer shows as a notice or an alert box, link buttons open their address, copy buttons copy), the keyboard a bot offers is drawn under the last message and sends the button's text, and typing `/` suggests the bots' commands. Buttons that need the Telegram app (mini apps, games, payments) only say so.
+- Bots: the buttons under a bot's message can be clicked (the bot's answer shows as a notice or an alert box, link buttons open their address, copy buttons copy), the keyboard a bot offers stays above the message box (a click on its title folds it) and sends the button's text, and typing `/` suggests the bots' commands. Buttons that need the Telegram app (mini apps, games, payments) only say so.
+- Suggestions (`@` members, `/` commands, `:` emoji) are a list right above the message box, one per row, with the matching letters highlighted; they can be clicked, and the messages no longer move when the list opens. Emoji are now chosen with `↑` `↓` instead of `←` `→`.
+- A name tagged in the message box is drawn in amber, so you can see that the person will be notified.
+- A message that mentions or answers you is announced even when its chat is muted, and the chat list marks it with `@`.
+- An archived chat comes back into the list when a new message arrives in it (before, that message was dropped without a word), and `Ctrl+K` finds archived chats by name.
+- After a long sleep the app no longer leaves a gap in a chat: when Telegram cannot replay everything that was missed, the chats concerned are read again.
+- A lost connection is said in the bottom row, and a message still on its way shows `◷` instead of `✓`.
+- Voice messages play inside the app (mpv, `afplay` or `ffplay`); `Ctrl+X` stops one.
+- Polls show their options and results and can be voted in, with a click or from the message menu.
+- Unsent text is kept when the app quits.
+- Muting, pinned chats and the Archive follow what you change on your other devices.
 
 ## v0.6.0
 

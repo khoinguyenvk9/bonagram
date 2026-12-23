@@ -368,8 +368,15 @@ func downloadDoc(ctx context.Context, api *tg.Client, d *tg.Document, pr *xfer) 
 	if err != nil {
 		return "", err
 	}
+	to := savePath(dir, docName(d), d.Size)
+	if infoOf(d).voice { // only listened to: kept in the cache like a sticker, not in Downloads
+		if dir, err = cacheDir(); err != nil {
+			return "", err
+		}
+		to = filepath.Join(dir, fmt.Sprintf("v%d.ogg", d.ID))
+	}
 	loc := &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}
-	path, err := fetchP(ctx, api, loc, savePath(dir, docName(d), d.Size), pr)
+	path, err := fetchP(ctx, api, loc, to, pr)
 	if err != nil {
 		return "", err
 	}

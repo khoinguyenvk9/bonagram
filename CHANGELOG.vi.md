@@ -25,7 +25,17 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Thông báo: một lỗi không còn che các thông báo sau nó, thông báo dài xuống dòng thứ hai, lỗi bắt chờ và hết thời gian chờ của Telegram được nói bằng tiếng Việt.
 - Mở chat, tìm kiếm và tải tin cũ sẽ thôi chờ sau 30 giây không có trả lời thay vì chờ mãi; chat trống nói rõ đang tải, tải lỗi hay thật sự chưa có tin.
 - Sửa lỗi: ảnh của tin cũ không mở được khi tham chiếu tệp đã hết hạn.
-- Bot: bấm được các nút dưới tin của bot (câu trả lời của bot hiện thành thông báo hoặc hộp cảnh báo, nút link mở địa chỉ, nút chép thì chép), bàn phím bot đưa ra được vẽ dưới tin cuối và gửi chữ của nút, và gõ `/` sẽ gợi ý lệnh của bot. Nút cần ứng dụng Telegram (mini app, game, thanh toán) chỉ báo là chưa làm được.
+- Bot: bấm được các nút dưới tin của bot (câu trả lời của bot hiện thành thông báo hoặc hộp cảnh báo, nút link mở địa chỉ, nút chép thì chép), bàn phím bot đưa ra nằm cố định trên ô soạn tin (bấm vào tiêu đề để thu gọn) và gửi chữ của nút, và gõ `/` sẽ gợi ý lệnh của bot. Nút cần ứng dụng Telegram (mini app, game, thanh toán) chỉ báo là chưa làm được.
+- Gợi ý (`@` thành viên, `/` lệnh bot, `:` emoji) là danh sách ngay trên ô soạn tin, mỗi mục một dòng, tô màu phần chữ khớp; click được, và tin nhắn không còn bị đẩy lên khi danh sách mở. Emoji giờ chọn bằng `↑` `↓` thay cho `←` `→`.
+- Tên đã tag trong ô soạn tin có màu cam, để biết người đó sẽ được báo.
+- Tin nhắc tên hoặc trả lời bạn được báo cả khi chat đang tắt thông báo, và danh sách chat đánh dấu `@`.
+- Chat lưu trữ hiện lại trong danh sách khi có tin mới (trước đây tin đó bị bỏ qua, không báo gì), và `Ctrl+K` tìm được chat lưu trữ theo tên.
+- Máy ngủ lâu không còn làm chat bị khuyết một đoạn: khi Telegram không gửi lại được hết tin đã lỡ, các chat liên quan được tải lại.
+- Mất kết nối được báo ở dòng dưới cùng, và tin còn đang gửi mang dấu `◷` thay cho `✓`.
+- Tin thoại phát ngay trong app (mpv, `afplay` hoặc `ffplay`); `Ctrl+X` để dừng.
+- Bình chọn hiện các lựa chọn và kết quả, bỏ phiếu được bằng cách click hoặc từ menu của tin.
+- Chữ gõ dở được giữ lại khi thoát app.
+- Tắt thông báo, chat ghim và chat lưu trữ cập nhật theo thay đổi bạn làm trên máy khác.
 
 ## v0.6.0
 

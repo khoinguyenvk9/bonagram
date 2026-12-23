@@ -65,6 +65,11 @@ func (m *model) unsent(s sentMsg) {
 		} else {
 			ls[i].failed = true
 		}
+		key, _, _ := strings.Cut(s.mk, "#")
+		if left, c := m.msgs[s.mk], m.index(key); c >= 0 && len(left) > 0 && m.chats[c].lastOut && m.chats[c].lastID == 0 {
+			l := left[len(left)-1] // the list goes back to the newest message that is really there
+			m.chats[c].last, m.chats[c].lastID, m.chats[c].lastOut = previewOf(key, l), l.id, l.out && !l.failed
+		}
 		if s.mk == m.mk() {
 			m.render()
 		}
@@ -364,7 +369,7 @@ func (m *model) onAct(a actMsg) tea.Cmd {
 		return tea.Batch(cmds...)
 	case "mute": // rsOK = muted now
 		if i := m.index(a.key); i >= 0 {
-			m.chats[i].muted = a.rsOK
+			m.chats[i].muted, m.chats[i].muteTill = a.rsOK, 0
 		}
 		if a.rsOK {
 			return m.toastCmd("Đã tắt thông báo " + a.text)

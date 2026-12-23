@@ -28,8 +28,6 @@ var emojis = []emoji{
 	{"📌", "ghim pin"}, {"⏰", "baothuc alarm"}, {"🐶", "cho dog"}, {"🐱", "meo cat"}, {"🌹", "hoa rose flower"},
 }
 
-const emojiShow = 6
-
 // emojiToken finds the ":word" right before the cursor (start = rune index of ":").
 func emojiToken(val string, pos int) (start int, q string, ok bool) {
 	rs := []rune(val)
@@ -70,53 +68,35 @@ func findEmoji(q string) []emoji {
 
 // emojiCheck runs after the input changed or the cursor moved: shows, updates or hides the suggestions.
 func (m *model) emojiCheck() {
-	had := len(m.ec) > 0
 	m.ec = nil
 	if start, q, ok := emojiToken(m.in.Value(), m.in.Position()); ok && m.in.Focused() {
 		m.ec, m.estart = findEmoji(q), start
 	}
 	m.esel = min(m.esel, max(len(m.ec)-1, 0))
-	if had != (len(m.ec) > 0) {
-		m.layout()
-	}
+}
+
+// takeEmoji replaces the ":word" before the cursor by the emoji.
+func (m *model) takeEmoji(e emoji) {
+	rs := []rune(m.in.Value())
+	pos := min(m.in.Position(), len(rs))
+	out := string(rs[:m.estart]) + e.e
+	m.in.SetValue(out + string(rs[pos:]))
+	m.in.SetCursor(len([]rune(out)))
+	m.ec, m.esel = nil, 0
 }
 
 func (m *model) emojiKey(s string) bool {
 	switch s {
-	case "left", "up":
+	case "up":
 		m.esel = (m.esel + len(m.ec) - 1) % len(m.ec)
-	case "right", "down":
+	case "down":
 		m.esel = (m.esel + 1) % len(m.ec)
 	case "tab", "enter":
-		rs := []rune(m.in.Value())
-		pos := min(m.in.Position(), len(rs))
-		out := string(rs[:m.estart]) + m.ec[m.esel].e
-		m.in.SetValue(out + string(rs[pos:]))
-		m.in.SetCursor(len([]rune(out)))
-		m.ec, m.esel = nil, 0
-		m.layout()
+		m.takeEmoji(m.ec[m.esel])
 	case "esc":
 		m.ec = nil
-		m.layout()
 	default:
 		return false
 	}
 	return true
-}
-
-func emojiBar(es []emoji, sel int) string {
-	from := max(0, min(sel-2, len(es)-emojiShow))
-	var b strings.Builder
-	for i := from; i < min(from+emojiShow, len(es)); i++ {
-		w := strings.Fields(es[i].words)[0]
-		item := es[i].e + " " + w
-		if i == sel {
-			item = "▸" + item + "◂"
-		}
-		if i > from {
-			b.WriteString("  ")
-		}
-		b.WriteString(item)
-	}
-	return b.String() + "   (←→ chọn · Tab/Enter chèn · Esc đóng)"
 }
