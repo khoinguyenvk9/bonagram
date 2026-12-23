@@ -3,8 +3,10 @@ package main
 // The model side of actions.go: keys of the message-browsing mode (^B) and what happens with the results.
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -177,7 +179,7 @@ func (m *model) actionKey(s string, l line) (tea.Cmd, bool) {
 		if !m.mine(l, c) || l.id == 0 {
 			return m.toastCmd("Chỉ xoá được tin của bạn đã gửi xong"), true
 		}
-		m.delID = l.id
+		m.del = []int{l.id}
 		m.setPrompt("Xoá tin này với mọi người? y = xoá · phím khác = giữ")
 	case "r":
 		if l.id == 0 {
@@ -240,12 +242,12 @@ func (m *model) actionKey(s string, l line) (tea.Cmd, bool) {
 // answerPrompt takes the key that answers a question asked by actionKey (delete? which reaction?).
 func (m *model) answerPrompt(s string) tea.Cmd {
 	c, ctx, api := m.curChat(), m.ctx, m.api
-	if m.delID != 0 {
-		id := m.delID
-		m.delID = 0
+	if ids := m.del; len(ids) > 0 {
+		m.del = nil
 		m.setPrompt("")
 		if s == "y" && c != nil {
-			return m.act("delete", m.mk(), id, "", func() error { return deleteMsg(ctx, api, c.peer, id) })
+			mk := m.mk()
+			return func() tea.Msg { return actMsg{kind: "delete", mk: mk, ids: ids, err: deleteMsg(ctx, api, c.peer, ids)} }
 		}
 		return nil
 	}
@@ -330,14 +332,15 @@ func (m *model) onAct(a actMsg) tea.Cmd {
 		}
 		return m.toastCmd("Đã sửa tin")
 	case "delete":
-		if i >= 0 {
-			m.msgs[a.mk] = append(ls[:i:i], ls[i+1:]...)
-			if a.mk == m.mk() {
-				m.bsel = min(m.bsel, max(len(m.lines())-1, 0))
-				m.render()
-			}
+		if ls != nil { // else the view was dropped meanwhile: an entry here would make it look loaded and empty
+			m.msgs[a.mk] = slices.DeleteFunc(slices.Clone(ls), func(l line) bool { return l.id != 0 && slices.Contains(a.ids, l.id) })
 		}
-		return m.toastCmd("Đã xoá tin")
+		if a.mk == m.mk() {
+			m.marked = nil // those of others were kept: done with them
+			m.bsel = min(m.bsel, max(len(m.lines())-1, 0))
+			m.render()
+		}
+		return m.toastCmd("Đã xoá " + cmp.Or(countOf(a.ids), "tin"))
 	case "react":
 		note := "Đã thả " + a.text
 		if a.text == "" {
@@ -354,7 +357,7 @@ func (m *model) onAct(a actMsg) tea.Cmd {
 		}
 		return m.toastCmd(note)
 	case "forward":
-		return tea.Batch(m.toastCmd("Đã chuyển tiếp tới "+a.text), m.refresh(a.key))
+		return tea.Batch(m.toastCmd("Đã chuyển tiếp "+a.text), m.refresh(a.key))
 	case "file", "geo":
 		return tea.Batch(m.toastCmd("Đã gửi "+a.text), m.refresh(a.key))
 	case "pin": // rsOK = it was an unpin

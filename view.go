@@ -312,7 +312,7 @@ func (m *model) render() {
 			block = append(block, strings.TrimLeft(tag, " "))
 		}
 
-		sel := m.browse && i == m.bsel
+		sel, marked := m.browse && i == m.bsel, m.marked[l.id] && canMark(l)
 		bar := " "
 		switch {
 		case sel, mine:
@@ -361,9 +361,17 @@ func (m *model) render() {
 			case l.out:
 				b = lipgloss.PlaceHorizontal(cw, lipgloss.Right, b)
 			}
-			row := bar + " " + b
-			if sel {
+			if marked && bi == 0 {
+				b = ink(cAccent, "✓") + " " + b
+			} else {
+				b = bar + " " + b
+			}
+			row := b
+			switch {
+			case sel:
 				row = paint(row, m.vp.Width, cFg, cSel)
+			case marked:
+				row = paint(row, m.vp.Width, cFg, cBoost)
 			}
 			out, outSel = append(out, row), append(outSel, mark)
 		}
@@ -758,8 +766,11 @@ func (m model) hints(w int) string {
 		hs = []hint{{"enter", "tìm / mở tin"}, {"↑↓", "chọn kết quả"}, {"esc", "đóng"}}
 	case m.searching:
 		hs = []hint{{"↑↓", "chọn chat"}, {"enter", "mở"}, {"esc", "đóng"}}
+	case m.browse && len(m.markedLines()) > 0:
+		n := strconv.Itoa(len(m.markedLines())) + " tin"
+		hs = []hint{{"esc", "bỏ chọn"}, {"F", "chuyển tiếp " + n}, {"C", "chép"}, {"D", "xoá"}, {"space", "chọn thêm"}}
 	case m.browse:
-		hs = []hint{{"esc", "thoát"}, {"↑↓", "chọn tin"}, {"enter", "trả lời"}, {"E", "sửa"}, {"D", "xoá"}, {"R", "react"}, {"F", "chuyển tiếp"}, {"", "chuột phải: thêm"}}
+		hs = []hint{{"esc", "thoát"}, {"↑↓", "chọn tin"}, {"space", "chọn nhiều"}, {"enter", "trả lời"}, {"E", "sửa"}, {"D", "xoá"}, {"R", "react"}, {"F", "chuyển tiếp"}, {"", "chuột phải: thêm"}}
 	case picking:
 		does := "chèn"
 		if m.cmdWhole() {
@@ -838,7 +849,11 @@ func (m model) View() string {
 			if c.key == m.selfKey { // Saved Messages: nobody else reads them
 				c.lastOut = false
 			}
-			c.typing = m.typingText(c.key, -1, now)
+			if c.hit == 0 {
+				c.typing = m.typingText(c.key, -1, now)
+			} else if p == 0 || m.chatAt(vis[p-1]).hit == 0 { // the first message found: its heading takes the blank row above
+				left[len(left)-1] = hitHead(side)
+			}
 			left = append(left, chatItem(c, sel, side, now)...)
 		}
 		for len(left) < bodyH {

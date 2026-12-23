@@ -6,6 +6,7 @@ package main
 // wrong person.
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -15,7 +16,7 @@ import (
 )
 
 type fwdPick struct {
-	msg      line
+	ids      []int // the messages to forward, oldest first
 	q        textinput.Model
 	sel, top int  // highlighted row of the list, first row shown
 	to       chat // the marked target; to.key == "": none yet
@@ -28,7 +29,7 @@ const (
 	fwdWMax    = 52
 )
 
-func (m *model) startForward(l line) {
+func (m *model) startForward(ls ...line) {
 	q := textinput.New()
 	q.Cursor.SetMode(cursor.CursorHide) // the real cursor shows where typing goes (setCursor)
 	q.Prompt = " "
@@ -36,17 +37,22 @@ func (m *model) startForward(l line) {
 	q.PlaceholderStyle = fg(cMuted)
 	q.TextStyle = fg(cFg)
 	q.Focus()
-	m.fw = &fwdPick{msg: l, q: q}
+	m.fw = &fwdPick{q: q}
+	for _, l := range ls {
+		m.fw.ids = append(m.fw.ids, l.id)
+	}
 	m.found = nil
 	m.fseq++
 	m.in.Blur()
 }
 
-// closeForward drops the popup and gives the cursor back to the message box.
+// closeForward drops the popup and gives the cursor back to the message box, or to the messages still marked.
 func (m *model) closeForward() {
-	m.fw, m.found, m.browse = nil, nil, false
+	m.fw, m.found, m.browse = nil, nil, len(m.marked) > 0
 	m.fseq++
-	m.in.Focus()
+	if !m.browse {
+		m.in.Focus()
+	}
 	m.render()
 }
 
@@ -150,17 +156,26 @@ func (m *model) forwardTo() tea.Cmd {
 		m.found = []chat{fw.to}
 		i = m.pick(len(m.chats))
 	}
+	m.marked = nil
 	m.closeForward()
 	if from == nil || i < 0 {
 		return nil
 	}
-	l, to, src, ctx, api := fw.msg, m.chats[i], from.peer, m.ctx, m.api
-	do := m.act("forward", "", l.id, to.title, func() error { return forwardMsg(ctx, api, src, to.peer, l.id) })
+	ids, to, src, ctx, api := fw.ids, m.chats[i], from.peer, m.ctx, m.api
+	do := m.act("forward", "", 0, countOf(ids)+"tới "+to.title, func() error { return forwardMsg(ctx, api, src, to.peer, ids) })
 	return func() tea.Msg {
 		a := do().(actMsg)
 		a.key = to.key
 		return a
 	}
+}
+
+// countOf is "3 tin " for several messages, nothing for one.
+func countOf(ids []int) string {
+	if len(ids) < 2 {
+		return ""
+	}
+	return strconv.Itoa(len(ids)) + " tin "
 }
 
 // overlayForward draws the popup over the finished frame rows, like the right-click menu (no border, the
@@ -174,7 +189,7 @@ func (m *model) overlayForward(rows []string) {
 	line := paint(pad+ink(cDivider, strings.Repeat("─", inner)), w, cFg, cBoost)
 	box := []string{
 		blank,
-		paint(pad+inkB(cMuted, "Chuyển tiếp tới…"), w, cFg, cBoost),
+		paint(pad+inkB(cMuted, "Chuyển tiếp "+countOf(fw.ids)+"tới…"), w, cFg, cBoost),
 		paint(pad+paint(" "+fw.q.View(), inner, cFg, cBg), w, cFg, cBoost),
 		line,
 	}

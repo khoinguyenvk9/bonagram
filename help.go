@@ -56,7 +56,8 @@ type helpSection struct {
 var helpDoc = []helpSection{
 	{"Chat", [][2]string{
 		{"Ctrl+K", "Tìm chat (gõ không dấu cũng ra), Enter mở, Esc huỷ"},
-		{"", "Gõ từ 3 chữ: thêm người, nhóm tìm trên Telegram"},
+		{"", "Gõ từ 3 chữ: thêm người, nhóm tìm trên Telegram,"},
+		{"", "và tin nhắn trong mọi chat (Enter: mở đúng tin đó)"},
 		{"", "Chat lưu trữ cũng tìm được; có tin mới thì tự hiện lại"},
 		{"◷ ✓ ✓✓  @", "Đang gửi, đã gửi, đã đọc; có tin nhắc bạn"},
 		{"Ctrl+N / Ctrl+P", "Chat kế tiếp / chat trước"},
@@ -89,6 +90,7 @@ var helpDoc = []helpSection{
 	}},
 	{"Chọn tin (Ctrl+B, hoặc click một tin)", [][2]string{
 		{"↑ ↓", "Di chuyển; ↑ ở tin đầu tiên tải thêm tin cũ"},
+		{"Space", "Chọn thêm / bỏ một tin; rồi F, C, D làm trên mọi tin"},
 		{"Enter / Ctrl+R", "Trả lời tin; ảnh mở, tệp tải vào Downloads (Esc/Q đóng ảnh)"},
 		{"Enter ở tin thoại", "Nghe ngay trong app (click cũng được); Ctrl+X dừng"},
 		{"S khi xem ảnh", "Lưu ảnh vào Downloads (hoặc chuột phải › Lưu ảnh)"},

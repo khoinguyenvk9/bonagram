@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +27,7 @@ type recorder struct {
 	calls    []bin.Encoder
 	reply    tg.UpdatesClass          // what sending a message answers with
 	users    []tg.UserClass           // the members of a group
+	chats    []tg.ChatClass           // the groups that messages found or looked up are from
 	msgs     []tg.MessageClass        // what looking up messages by id answers
 	file     []byte                   // what downloading a file answers
 	fileErrs []error                  // errors for the next downloads, one each
@@ -61,7 +63,7 @@ func (r *recorder) Invoke(_ context.Context, in bin.Encoder, out bin.Decoder) er
 	case *tg.MessagesChatFull:
 		box.Users = r.users
 	case *tg.MessagesMessagesBox:
-		box.Messages = &tg.MessagesMessages{Messages: r.msgs, Users: r.users}
+		box.Messages = &tg.MessagesMessages{Messages: r.msgs, Users: r.users, Chats: r.chats}
 	case *tg.UploadFileBox:
 		box.File = &tg.UploadFile{Type: &tg.StorageFileUnknown{}, Bytes: r.file}
 	case *tg.BoolBox:
@@ -261,11 +263,11 @@ func TestDeleteNeedsConfirmation(t *testing.T) {
 	a := newActionModel(t)
 	a.selectMsg(t, 5)
 	a.key("d")
-	if a.m().delID != 5 || !strings.Contains(a.m().barText(), "Xoá") {
+	if !slices.Equal(a.m().del, []int{5}) || !strings.Contains(a.m().barText(), "Xoá") {
 		t.Fatal("d should ask first")
 	}
 	a.run(a.key("x")) // any other key cancels
-	if a.m().delID != 0 || a.rec.count() != 0 || len(a.m().lines()) != 2 {
+	if len(a.m().del) != 0 || a.rec.count() != 0 || len(a.m().lines()) != 2 {
 		t.Fatal("a key other than y must keep the message")
 	}
 	a.key("d")
@@ -279,7 +281,7 @@ func TestDeleteNeedsConfirmation(t *testing.T) {
 	}
 	a.selectMsg(t, 6)
 	a.key("d")
-	if a.m().delID != 0 {
+	if len(a.m().del) != 0 {
 		t.Fatal("somebody else's message can not be deleted")
 	}
 }
@@ -687,12 +689,12 @@ func TestClickInputLeavesBrowse(t *testing.T) {
 	a.selectMsg(t, 5)
 	a.key("d") // a question is open too
 	m := a.m()
-	if !m.browse || m.delID == 0 {
+	if !m.browse || len(m.del) == 0 {
 		t.Fatal("setup: should be browsing with a question open")
 	}
 	a.send(tea.MouseMsg{X: m.side + 8, Y: m.h - 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}) // inside the input box
 	m = a.m()
-	if m.browse || !m.in.Focused() || m.delID != 0 || m.barText() != "" {
+	if m.browse || !m.in.Focused() || len(m.del) != 0 || m.barText() != "" {
 		t.Fatalf("a click on the input should return to typing: browse=%v focused=%v", m.browse, m.in.Focused())
 	}
 }

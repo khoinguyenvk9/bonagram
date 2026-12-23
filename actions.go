@@ -88,12 +88,12 @@ func editText(ctx context.Context, api *tg.Client, p tg.InputPeerClass, id int, 
 }
 
 // deleteMsg deletes for everybody (revoke) where the chat allows it.
-func deleteMsg(ctx context.Context, api *tg.Client, p tg.InputPeerClass, id int) error {
+func deleteMsg(ctx context.Context, api *tg.Client, p tg.InputPeerClass, ids []int) error {
 	if ch, ok := channelOf(p); ok {
-		_, err := api.ChannelsDeleteMessages(ctx, &tg.ChannelsDeleteMessagesRequest{Channel: ch, ID: []int{id}})
+		_, err := api.ChannelsDeleteMessages(ctx, &tg.ChannelsDeleteMessagesRequest{Channel: ch, ID: ids})
 		return err
 	}
-	_, err := api.MessagesDeleteMessages(ctx, &tg.MessagesDeleteMessagesRequest{ID: []int{id}, Revoke: true})
+	_, err := api.MessagesDeleteMessages(ctx, &tg.MessagesDeleteMessagesRequest{ID: ids, Revoke: true})
 	return err
 }
 
@@ -128,15 +128,17 @@ func sendReaction(ctx context.Context, api *tg.Client, p tg.InputPeerClass, id i
 	return nil, false, nil
 }
 
-// forwardMsg forwards one message; into a forum it lands in the General topic.
-func forwardMsg(ctx context.Context, api *tg.Client, from, to tg.InputPeerClass, id int) error {
-	r, err := randID()
-	if err != nil {
-		return err
+// forwardMsg forwards messages (at most markMax); into a forum they land in the General topic.
+func forwardMsg(ctx context.Context, api *tg.Client, from, to tg.InputPeerClass, ids []int) error {
+	rs := make([]int64, len(ids))
+	for i := range rs {
+		r, err := randID()
+		if err != nil {
+			return err
+		}
+		rs[i] = r
 	}
-	_, err = api.MessagesForwardMessages(ctx, &tg.MessagesForwardMessagesRequest{
-		FromPeer: from, ToPeer: to, ID: []int{id}, RandomID: []int64{r},
-	})
+	_, err := api.MessagesForwardMessages(ctx, &tg.MessagesForwardMessagesRequest{FromPeer: from, ToPeer: to, ID: ids, RandomID: rs})
 	return err
 }
 

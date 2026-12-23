@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -132,6 +134,7 @@ type (
 		kind, mk, text string
 		key            string // chat whose messages should be fetched again (a file or forward that landed there)
 		id             int
+		ids            []int      // delete: the messages
 		rs             []reaction // react: the message's reactions after the change
 		rsOK           bool
 		err            error
@@ -156,9 +159,11 @@ type (
 	// peopleTick: the chat search paused, time to ask the server. peopleMsg: its answer.
 	peopleTick struct{ seq int }
 	peopleMsg  struct {
-		seq   int
-		found []chat
-		err   error
+		seq     int
+		found   []chat
+		err     error
+		hits    []chat // messages found in every chat (searchall.go)
+		hitsErr error
 	}
 	newMsg struct {
 		key, title, username string
@@ -207,6 +212,7 @@ type model struct {
 	told    map[string]bool   // "start of chat" already shown
 	loading bool
 	btnDown button // the button of the input row the mouse went down on: it acts when let go there
+	goal    *chat  // the message found (chat.hit) that enter goes to; a forum loads its topics before
 	opening string // key of the chat whose messages (or topics) are being fetched: its empty view says so
 	redraw  bool   // a renderTick is already scheduled
 	thumbs  map[int]*thumb
@@ -275,7 +281,8 @@ type model struct {
 	attach    []string                  // files staged by /file or the picker, waiting for a caption and Enter
 	picking   bool                      // the file dialog is open
 	react     *line                     // message waiting for a reaction key
-	delID     int                       // message waiting for the y that confirms deleting it
+	del       []int                     // messages waiting for the y that confirms deleting them
+	marked    map[int]bool              // messages selected to be forwarded, copied or deleted together (marks.go)
 	prompt    string                    // question shown above the input
 	lkFor     int                       // message whose link was opened last, and which link
 	lkIdx     int
@@ -311,7 +318,7 @@ func newModel(ctx context.Context, api *tg.Client, events <-chan tea.Msg, cfg co
 	s := textinput.New()
 	s.Cursor.SetMode(cursor.CursorHide)
 	s.Prompt = " "
-	s.Placeholder = "Tìm chat…"
+	s.Placeholder = "Tìm chat, tin nhắn…"
 	s.PlaceholderStyle = fg(cMuted)
 	s.TextStyle = fg(cFg)
 	s.Focus() // start in the search box
@@ -601,11 +608,18 @@ func (m *model) pick(i int) int {
 	}
 	c := m.found[i-len(m.chats)]
 	m.found = nil
-	if j := m.index(c.key); j >= 0 { // arrived in the list meanwhile
+	if j := m.index(c.key); j >= 0 { // arrived in the list meanwhile, or a message found in one of its chats
 		return j
+	}
+	if a, ok := m.archived[c.key]; ok { // a message found there: the chat itself, with its unread count
+		c = a
+		c.popped = true
 	}
 	// shortcut: a channel opened this way is not registered with the updates manager (no pts known), so
 	// its live messages may be late; reopening the app tracks it once it is in the dialogs.
+	if c.hit != 0 { // not the date of the old message found
+		c.hit, c.date = 0, 0
+	}
 	c.last = ""
 	m.chats = placed(m.chats, c, -1)
 	return m.index(c.key)
@@ -640,10 +654,16 @@ func (m *model) onPeopleTick(t peopleTick) tea.Cmd {
 	if t.seq != m.fseq || strings.TrimSpace(m.query()) == "" {
 		return nil
 	}
-	ctx, api, q := m.ctx, m.api, strings.TrimPrefix(strings.TrimSpace(m.query()), "@")
-	return func() tea.Msg {
-		found, err := searchPeople(ctx, api, q)
-		return peopleMsg{t.seq, found, err}
+	ctx, api, q, all := m.ctx, m.api, strings.TrimPrefix(strings.TrimSpace(m.query()), "@"), m.fw == nil
+	return func() tea.Msg { // one answer for both searches: the list then changes once, not under the mouse
+		r := peopleMsg{seq: t.seq}
+		var wg sync.WaitGroup
+		if all { // the forward popup picks a chat, not a message
+			wg.Go(func() { r.hits, r.hitsErr = searchAll(ctx, api, q) })
+		}
+		r.found, r.err = searchPeople(ctx, api, q)
+		wg.Wait()
+		return r
 	}
 }
 
@@ -651,16 +671,22 @@ func (m *model) onPeople(r peopleMsg) tea.Cmd {
 	if r.seq != m.fseq || strings.TrimSpace(m.query()) == "" {
 		return nil
 	}
-	if r.err != nil {
-		return m.toastCmd("tìm trên Telegram lỗi: " + errText(r.err))
-	}
 	m.found = m.archivedLike(m.query())
 	for _, c := range r.found {
 		if _, hidden := m.archived[c.key]; m.index(c.key) < 0 && !hidden {
 			m.found = append(m.found, c)
 		}
 	}
+	for _, c := range r.hits {
+		if i := m.index(c.key); i >= 0 { // as the list names it ("Tin nhắn đã lưu")
+			c.title = m.chats[i].title
+		}
+		m.found = append(m.found, c)
+	}
 	m.fixTop()
+	if err := cmp.Or(r.err, r.hitsErr); err != nil {
+		return m.toastCmd("tìm trên Telegram lỗi: " + errText(err))
+	}
 	return nil
 }
 
@@ -794,13 +820,13 @@ func (m *model) draftKey() string {
 // anything half done (reply, edit, a question waiting for a key).
 func (m *model) leave() {
 	m.keepDraft()
-	m.reply, m.edit, m.react, m.delID, m.prompt, m.browse, m.attach = nil, nil, nil, 0, "", false, nil
+	m.reply, m.edit, m.react, m.del, m.prompt, m.browse, m.marked, m.attach = nil, nil, nil, nil, "", false, nil, nil
 	m.mactive, m.mc, m.pend, m.ms, m.ec, m.cc = false, nil, nil, nil, nil, nil
 	if mk := m.mk(); mk != "" {
 		delete(m.newFrom, mk)
 		delete(m.newN, mk)
 	}
-	m.below = 0
+	m.below, m.goal = 0, nil
 	if mk := m.mk(); m.detached[mk] { // an old stretch is not kept: the chat opens at its end next time
 		delete(m.detached, mk)
 		m.forget(mk)
@@ -892,6 +918,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.render()
 		}
 	}
+	if len(m.marked) > 0 && !m.browse { // selecting ended, whichever way
+		m.dropMarks()
+	}
 	if len(m.folders) > 0 && m.side != m.tabW { // a new width: keep the folder shown in view
 		m.fitTabs()
 	}
@@ -932,6 +961,9 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			var cmd tea.Cmd
 			if c.reacts > 0 { // not on every focus: opening the chat already asked
 				cmd = m.reactReadCmd(c)
+			}
+			if m.detached[m.mk()] { // an old stretch: what is new is not on screen
+				return cmd
 			}
 			cmd = tea.Batch(cmd, m.mentionReadCmd(c))
 			if m.unreadHere(c) > 0 {
@@ -1262,13 +1294,28 @@ func indexOfID(ls []line, id int) int {
 }
 
 // open shows chat i. A forum needs its topics first; enter() then loads the topic's messages.
-func (m *model) open(i int) tea.Cmd { return m.openAs(i, false) }
+func (m *model) open(i int) tea.Cmd {
+	h, c := m.chatAt(i), m.curChat()
+	if h.hit != 0 && c != nil && c.key == h.key && (!c.forum || c.topic == h.topic) { // a message of the open view: only move there
+		m.stopSearch()
+		return m.jumpTo(h.hit)
+	}
+	return m.openAs(i, false)
+}
 
-// openAs opens chat i; lazy (Ctrl+N/P) leaves it unread unless the user stays readDelay.
+// openAs opens chat i; lazy (Ctrl+N/P) leaves it unread unless the user stays readDelay. A message found by the
+// search (chat.hit) opens its chat at that message.
 func (m *model) openAs(i int, lazy bool) tea.Cmd {
+	h := m.chatAt(i)
 	i = m.pick(i)
 	m.leave()
 	c := &m.chats[i]
+	if h.hit != 0 {
+		m.goal = &h
+		if c.forum {
+			c.topic = h.topic
+		}
+	}
 	m.lazy = ""
 	if lazy {
 		m.lazy = c.key
@@ -1293,9 +1340,18 @@ func (m *model) enter(c *chat) tea.Cmd {
 	_, cached := m.msgs[mk]
 	cached = cached && !m.stale[mk]
 	cmds := []tea.Cmd{m.reactReadCmd(c)}
+	goal := m.goal
+	if m.goal = nil; goal != nil && c.forum && goal.topic != c.topic { // its topic is gone
+		goal = nil
+	}
+	// a message that is not loaded: only what is around it is fetched (the newest page, arriving later, would take
+	// its place), and what is unread stays so, because it is not on screen
+	old := goal != nil && (!cached || indexOfID(m.msgs[mk], goal.hit) < 0)
 	if m.opening = ""; !cached {
 		m.opening = c.key
-		cmds = append(cmds, m.loadCmd(*c, mk))
+		if !old {
+			cmds = append(cmds, m.loadCmd(*c, mk))
+		}
 	}
 	if n := m.unreadHere(c); n > 0 {
 		m.newN[mk] = n
@@ -1307,12 +1363,15 @@ func (m *model) enter(c *chat) tea.Cmd {
 		m.lazySeq++
 		seq := m.lazySeq
 		cmds = append(cmds, tea.Tick(readDelay, func(time.Time) tea.Msg { return readLater{mk, seq} }))
-	} else if cmd := m.readHere(c, cached); cmd != nil {
-		cmds = append(cmds, cmd)
+	} else if !old {
+		cmds = append(cmds, m.readHere(c, cached))
 	}
 	m.fixTop()
 	m.render()
 	m.toNew()
+	if goal != nil {
+		cmds = append(cmds, m.jumpTo(goal.hit))
+	}
 	return tea.Batch(append(cmds, m.thumbCmds(), m.pinCmd(*c, mk))...)
 }
 
@@ -1490,7 +1549,7 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 		if l.mentioned {
 			c.mentions++
 		}
-		if inView && m.focused {
+		if inView && m.focused && !m.detached[mk] { // an old stretch does not show it
 			cmds = append(cmds, m.readCmd(c, l.id), m.mentionReadCmd(&c))
 		} else {
 			c.unread++
@@ -1761,7 +1820,7 @@ func (m *model) post(c *chat, plain string, fmts, more []tg.MessageEntityClass, 
 func (m *model) idle() bool {
 	return m.curChat() != nil && m.menu == nil && m.fw == nil && !m.help && m.viewer == nil && m.ms == nil &&
 		!m.searching && !m.browse && m.attach == nil && m.edit == nil && m.reply == nil &&
-		m.delID == 0 && m.react == nil && !m.detached[m.mk()]
+		len(m.del) == 0 && m.react == nil && !m.detached[m.mk()]
 }
 
 // closeChat puts the open chat away (Esc with nothing left to cancel, as in Telegram): the pane asks to
@@ -1818,8 +1877,14 @@ func (m *model) startBrowse(i int) tea.Cmd {
 
 func (m *model) browseKey(s string) tea.Cmd {
 	ls := m.lines()
-	if m.delID != 0 || m.react != nil {
+	if len(m.del) > 0 || m.react != nil {
 		return m.answerPrompt(s)
+	}
+	if s == " " && m.bsel < len(ls) {
+		return m.toggleMark(ls[m.bsel])
+	}
+	if cmd, ok := m.markKey(s); ok {
+		return cmd
 	}
 	if m.bsel < len(ls) {
 		if cmd, ok := m.actionKey(s, ls[m.bsel]); ok {
@@ -2254,7 +2319,7 @@ func (m *model) buttonAt(x, y int) button {
 
 // focusInput is a click on the input box: leave browsing or searching and drop any question that was open.
 func (m *model) focusInput() {
-	m.delID, m.react = 0, nil
+	m.del, m.react = nil, nil
 	m.prompt = ""
 	if m.searching {
 		m.stopSearch()
@@ -2264,6 +2329,14 @@ func (m *model) focusInput() {
 	m.in.Focus()
 	m.layout()
 	m.render()
+}
+
+// dropQuestion takes back "delete?" or "which reaction?" when a click goes to another message.
+func (m *model) dropQuestion() {
+	if len(m.del) > 0 || m.react != nil {
+		m.del, m.react = nil, nil
+		m.setPrompt("")
+	}
 }
 
 // clickMessage highlights the message (browse mode, so e/d/r/f/o work on it straight away); a photo or file
@@ -2291,10 +2364,7 @@ func (m *model) clickMessage(x, y int) tea.Cmd {
 		m.searching = false
 		m.search.Blur()
 	}
-	if m.delID != 0 || m.react != nil { // a question about another message is dropped
-		m.delID, m.react = 0, nil
-		m.setPrompt("")
-	}
+	m.dropQuestion()
 	m.bsel, m.browse = i, true
 	m.in.Blur()
 	m.render()

@@ -56,7 +56,7 @@ func TestSearchPeopleOnServer(t *testing.T) {
 	}
 	start := time.Now()
 	a.runAll(a.key("n"))
-	if _, ok := a.rec.last(t).(*tg.ContactsSearchRequest); !ok || time.Since(start) < peoplePause {
+	if len(asked[*tg.ContactsSearchRequest](a.rec)) != 1 || time.Since(start) < peoplePause {
 		t.Fatalf("the search should go out after the pause: %T", a.rec.last(t))
 	}
 	m := a.m()

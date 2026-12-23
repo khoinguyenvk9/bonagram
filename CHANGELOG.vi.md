@@ -36,6 +36,8 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Bình chọn hiện các lựa chọn và kết quả, bỏ phiếu được bằng cách click hoặc từ menu của tin.
 - Chữ gõ dở được giữ lại khi thoát app.
 - Tắt thông báo, chat ghim và chat lưu trữ cập nhật theo thay đổi bạn làm trên máy khác.
+- `Ctrl+K` tìm được cả tin nhắn trong mọi chat: kết quả nằm dưới các chat và người khớp, chọn một tin là mở chat đúng chỗ tin đó mà không biến tin chưa đọc ở đó thành đã đọc.
+- Thao tác trên nhiều tin cùng lúc: `Space` (hoặc *Chọn* trong menu tin nhắn) để đánh dấu, rồi `F` chuyển tiếp, `C` chép, `D` xoá tất cả.
 
 ## v0.6.0
 

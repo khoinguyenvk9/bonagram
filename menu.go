@@ -30,6 +30,7 @@ const (
 	icCancel   = ""
 	icFolder   = ""
 	icUser     = ""
+	icMark     = ""
 	icHeart    = ""
 )
 
@@ -60,6 +61,9 @@ func (m *model) menuFor(l line) []menuItem {
 	c := m.curChat()
 	if c == nil {
 		return nil
+	}
+	if ls := m.markedLines(); len(ls) > 0 {
+		return m.markedMenu(ls)
 	}
 	key := func(s string) func(*model) tea.Cmd { // the browse-mode key s, on this message
 		return func(m *model) tea.Cmd { cmd, _ := m.actionKey(s, l); return cmd }
@@ -106,19 +110,27 @@ func (m *model) menuFor(l line) []menuItem {
 	if l.id != 0 {
 		it = append(it, m.pinItem(*c, l), menuItem{icon: icForward, label: "Chuyển tiếp", hint: "F", run: key("f")})
 	}
+	if canMark(l) {
+		it = append(it, menuItem{icon: icMark, label: "Chọn", hint: "Space", run: func(m *model) tea.Cmd { return m.toggleMark(l) }})
+	}
 	it = append(it, m.journalItems(c.key, l)...)
 	if m.mine(l, c) && l.id != 0 {
 		it = append(it,
 			menuItem{icon: icEdit, label: "Sửa", hint: "E", run: key("e")},
 			menuItem{icon: icTrash, label: "Xoá", hint: "D  ›", danger: true, run: func(m *model) tea.Cmd {
-				m.subMenu("Xoá tin này?", []menuItem{
-					{icon: icTrash, label: "Xoá với mọi người", danger: true, run: func(m *model) tea.Cmd { m.delID = l.id; return m.answerPrompt("y") }},
-					{icon: icCancel, label: "Huỷ", hint: "Esc", run: func(*model) tea.Cmd { return nil }},
-				})
-				return nil
+				return m.confirmDelete("Xoá tin này?", []int{l.id})
 			}})
 	}
 	return it
+}
+
+// confirmDelete asks in the menu's place before our own messages are deleted for everybody.
+func (m *model) confirmDelete(title string, ids []int) tea.Cmd {
+	m.subMenu(title, []menuItem{
+		{icon: icTrash, label: "Xoá với mọi người", danger: true, run: func(m *model) tea.Cmd { m.del = ids; return m.answerPrompt("y") }},
+		{icon: icCancel, label: "Huỷ", hint: "Esc", run: func(*model) tea.Cmd { return nil }},
+	})
+	return nil
 }
 
 // journalItems: "Xem bản gốc" for an edited message whose first text the journal has, and "Giữ mãi" for a
@@ -272,7 +284,7 @@ func (m *model) openMenu(x, y int) {
 		m.searching = false
 		m.search.Blur()
 	}
-	m.delID, m.react = 0, nil
+	m.del, m.react = nil, nil
 	m.setPrompt("")
 	m.bsel, m.browse = i, true
 	m.in.Blur()
@@ -280,7 +292,7 @@ func (m *model) openMenu(x, y int) {
 	l := m.lines()[i]
 	if it := m.menuFor(l); len(it) > 0 {
 		m.menu = &ctxMenu{x: x, y: y, items: it, icons: m.cfg.icons}
-		if l.id != 0 {
+		if l.id != 0 && len(m.markedLines()) == 0 {
 			m.menu.reacts = &l
 		}
 		m.placeMenu()
