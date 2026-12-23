@@ -71,7 +71,7 @@ Viết bằng Go với [gotd/td](https://github.com/gotd/td) (kết nối Telegr
 - **Ô soạn nhiều dòng:** định dạng `**đậm**` `__nghiêng__` `` `code` ``, gợi ý emoji khi gõ `:`, hoàn tác, gõ tiếng Việt Telex/VNI.
 - **Chuột phải là có menu:** trên tin (reaction một click, trả lời, ghim, xoá…) và trên chat (ghim, tắt thông báo, xoá).
 - **Biết ai đã đọc:** `✓` khi đã gửi, `✓✓` khi đã được đọc. Đọc trên điện thoại thì số chưa đọc trong app giảm theo.
-- **Tìm nhanh:** tìm chat không cần gõ dấu (`dat` ra `Đạt`), tìm người hay nhóm chưa có trong danh sách, tìm trong nội dung chat.
+- **Tìm nhanh:** tìm chat không cần gõ dấu (`dat` ra `Đạt`), tìm người hay nhóm chưa có trong danh sách, tìm trong nội dung một chat hoặc mọi chat.
 - **Ảnh thật trong terminal** (Kitty, Ghostty), video phát bằng mpv, khối code có nút chép.
 - **Gọn nhẹ:** khoảng 25 MB bộ nhớ, gần như không tốn CPU lúc để yên. Cửa sổ hẹp thì danh sách chat tự thu thành cột chữ viết tắt.
 
@@ -209,6 +209,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Trên mỗi dòng:** `✓` / `✓✓` cạnh giờ khi tin mới nhất là của bạn (đã gửi / đã xem), `◷` khi tin còn đang gửi; `@` trước số chưa đọc khi trong đó có tin nhắc tên hoặc trả lời bạn; *đang soạn tin…* thay cho tin cuối khi người kia đang gõ, hoặc việc họ đang làm (đang ghi âm, đang gửi ảnh…).
 - **Trên khung tin:** trạng thái online cạnh tên người (*đang hoạt động*, *hoạt động 5 phút trước*…), hoặc ai đang gõ; nhóm có topic thì chỉ hiện người gõ trong topic đang mở. Người khác không thấy bạn đang soạn tin (xem *Đã đọc* bên dưới).
 - **Tìm chat:** `Ctrl+K` hoặc click ô tìm. Không cần gõ dấu (`dat` ra `Đạt`), tìm cả theo username. Gõ từ 3 chữ trở lên thì người, nhóm, kênh **trên Telegram** (theo tên hoặc `@username`) hiện dưới các kết quả, ghi "tìm trên Telegram": chọn là mở thành chat mới, để nhắn cho người chưa có trong danh sách.
+- **Tìm tin nhắn trong mọi chat:** cũng ô tìm đó liệt kê thêm tối đa 30 tin có chữ bạn gõ, mới nhất trước, dưới mục *Tin nhắn*. `⏎` hoặc click là mở chat đúng chỗ tin đó; `Esc` hai lần để về tin mới nhất. Tin chưa đọc của chat đó vẫn là chưa đọc cho tới lúc ấy.
 - **Chuột phải vào một chat:**
   - **Ghim lên đầu** / Bỏ ghim chat (tài khoản thường ghim tối đa 5 chat).
   - **Tắt thông báo** / Bật thông báo (tắt hẳn cho tới khi bật lại).
@@ -272,7 +273,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Ai đã thả react ›** (tin có react): từng người kèm emoji họ thả, các dòng trên cùng để lọc theo một emoji; click vào tên để mở chat với người đó. Không ai được báo là bạn đã xem. Trong nhóm, Telegram chỉ cho xem với nhóm nhỏ (nhóm lớn thì không có mục này), kênh thì không bao giờ; tải tối đa 100 người, nhiều hơn thì tiêu đề ghi rõ.
 - **Ghim** mở menu con: trong nhóm chọn *Ghim và báo cho mọi người* hoặc *Ghim im lặng* (cần quyền admin); trong chat riêng chọn *Ghim cho cả hai bên* hoặc *Chỉ ghim cho tôi*. Tin đang ghim thì mục này là *Bỏ ghim*.
 - **Xoá** hỏi lại *Xoá với mọi người*. Không hoàn tác được.
-- **Chuyển tiếp:** mở popup trên khung tin nhắn, có ô tìm và danh sách chat. Click hoặc `⏎` chỉ đánh dấu chat đích (✓, tên hiện ở dòng *Gửi tới …* cuối popup); `⏎` lần nữa trên chat đã đánh dấu, hoặc click dòng đó, mới gửi. `Esc` hoặc click ra ngoài để huỷ.
+- **Chuyển tiếp:** mở popup trên khung tin nhắn, có ô tìm và danh sách chat. Click hoặc `⏎` chỉ đánh dấu chat đích (✓, tên hiện ở dòng *Gửi tới …* cuối popup); `⏎` lần nữa trên chat đã đánh dấu, hoặc click dòng đó, mới gửi. `Esc` hoặc click ra ngoài để huỷ. Nếu đang chọn nhiều tin thì chuyển tất cả cùng lúc.
 
 **Bằng bàn phím:** `Ctrl+B` (hoặc click một tin) để chọn tin, `↑` `↓` di chuyển, rồi:
 
@@ -287,6 +288,8 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 | `O` / `L` | Mở link (bấm tiếp: link kế) / chép mọi link của tin, kể cả link ẩn |
 | `M` | Nhảy lên @mention gần nhất trong các tin đã tải |
 | `Esc` | Thôi chọn tin |
+
+**Nhiều tin cùng lúc:** `Space` (hoặc *Chọn* trong menu chuột phải) đánh dấu ✓ một tin, tối đa 100 tin. Từ lúc đó click là chọn hoặc bỏ chọn, còn `F`, `C`, `D` và menu chuột phải làm trên mọi tin đã chọn: chuyển tiếp một lần, chép (kèm tên khi có nhiều người viết), hoặc xoá với mọi người các tin **của bạn** trong số đó. `Esc` để bỏ chọn.
 
 **Bôi đen chữ:** kéo chuột qua chữ trong tin, thả ra là chữ được chép. Kéo qua nhiều tin thì chỉ lấy nội dung các tin, không lấy tên, giờ hay dấu đã đọc ở giữa.
 
@@ -321,7 +324,7 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 
 | Phím | Tác dụng |
 |---|---|
-| `Ctrl+K` | Tìm chat (và người, nhóm trên Telegram) |
+| `Ctrl+K` | Tìm chat, người và nhóm trên Telegram, và tin nhắn trong mọi chat |
 | `Ctrl+N` / `Ctrl+P` | Chat kế tiếp / trước |
 | `Ctrl+G` | Chat có tin chưa đọc |
 | `Ctrl+T` / `Ctrl+Y` | Topic kế tiếp / trước |
@@ -470,7 +473,7 @@ set -g mouse on
 
 **Khác:**
 - Reaction chỉ có 7 emoji cố định; chat không cho emoji đó (ví dụ Saved Messages) thì Telegram từ chối và app báo lỗi.
-- Chuyển tiếp từng tin một, giữ tên người gửi gốc. Tệp gửi đi và tin chuyển tiếp hiện sau vài giây, khi app tải lại chat.
+- Chuyển tiếp giữ tên người gửi gốc. Tệp gửi đi và tin chuyển tiếp hiện sau vài giây, khi app tải lại chat.
 - Telegram giới hạn 4.096 ký tự mỗi tin, 1.024 ký tự mỗi chú thích tệp. Dán đường dẫn đầy đủ của một tệp có thật (dạng chữ) sẽ đính kèm tệp đó; muốn gửi đường dẫn dạng chữ thì gõ tay.
 - Giao diện chỉ có tiếng Việt, một bảng màu tối cố định.
 - App hiện thành một thiết bị mới trong Telegram › Settings › Devices. Đăng nhập nhiều lần liên tiếp có thể bị tạm khoá gửi mã (FLOOD_WAIT): chờ rồi thử lại.

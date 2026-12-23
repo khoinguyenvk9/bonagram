@@ -128,6 +128,9 @@ func (m *model) endSel(e tea.MouseMsg) tea.Cmd {
 		if !ok {
 			return nil
 		}
+		if len(m.markedLines()) > 0 {
+			return m.clickMark(e.Y)
+		}
 		if l := m.linkAt(r, c); l != nil && m.txt.url != "" && l.url == m.txt.url {
 			if id, ok := strings.CutPrefix(l.url, senderURL); ok {
 				return m.clickSender(id)

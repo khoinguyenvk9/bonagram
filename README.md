@@ -73,7 +73,7 @@ Written in Go with [gotd/td](https://github.com/gotd/td) (the Telegram connectio
 - **Multi-line message box:** `**bold**` `__italic__` `` `code` `` formatting, emoji suggestions after `:`, undo, Vietnamese input methods (Telex/VNI).
 - **Right-click menus:** on a message (one-click reactions, reply, pin, delete…) and on a chat (pin, mute, delete).
 - **Read receipts:** `✓` when sent, `✓✓` once read. Reading on your phone lowers the unread counts here too.
-- **Fast search:** chats without typing accents (`dat` finds `Đạt`), people and groups not in your list yet, and the text of a chat.
+- **Fast search:** chats without typing accents (`dat` finds `Đạt`), people and groups not in your list yet, and the text of one chat or of all of them.
 - **Real images in the terminal** (Kitty, Ghostty), video through mpv, code blocks with a copy button.
 - **Light:** about 25 MB of memory, next to no CPU when idle. In a narrow window the chat list folds into a column of initials.
 
@@ -211,6 +211,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **In each row:** `✓` / `✓✓` beside the time when the newest message is yours (sent / read), `◷` while it is still on its way; `@` before the unread count when a message in there mentions or answers you; *đang soạn tin…* (typing) in place of the last message while someone types, or what they do (recording audio, sending a photo…).
 - **Above the messages:** a person's online status next to their name (*đang hoạt động* = online now, *hoạt động 5 phút trước*…), or who is typing; in a forum group only the open topic's typing. Others do not see you typing (see *Read state* below).
 - **Search chats:** `Ctrl+K` or click the search field. No need to type accents (`dat` finds `Đạt`); usernames match too. From 3 letters on, people, groups and channels **on Telegram** (by name or `@username`) are listed under the matches, marked *tìm trên Telegram* (found on Telegram): pick one to open it as a new chat and message someone who is not in your list yet.
+- **Search every chat's messages:** the same search also lists up to 30 messages that contain what you typed, newest first, under *Tin nhắn* (messages). `⏎` or a click opens the chat at that message; `Esc` twice goes on to the newest ones. What is unread in that chat stays unread until then.
 - **Right-click a chat:**
   - **Ghim lên đầu** (pin to top) / *Bỏ ghim chat* (unpin); a regular account can pin 5 chats.
   - **Tắt thông báo** (mute) / *Bật thông báo* (unmute); muting lasts until turned back on.
@@ -274,7 +275,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Ai đã thả react ›** (who reacted), on a message with reactions: each person with their emoji, rows on top to show one emoji only; click a person to open the chat with them. Nobody is told that you looked. In groups Telegram shows the list only for small groups (the entry is left out otherwise) and never in channels; at most 100 people are fetched, the title says when there are more.
 - **Ghim** (pin) opens a sub-menu: in a group, *Ghim và báo cho mọi người* (pin and notify) or *Ghim im lặng* (pin silently; needs admin rights); in a private chat, *Ghim cho cả hai bên* (for both) or *Chỉ ghim cho tôi* (only for me). A pinned message offers *Bỏ ghim* (unpin) instead.
 - **Xoá** (delete) asks *Xoá với mọi người* (delete for everyone). Cannot be undone.
-- **Forward:** opens a popup over the messages with a search field and your chats. A click or `⏎` only marks the target (✓, named on the *Gửi tới …* row at the bottom); `⏎` again on the marked chat, or a click on that row, sends. `Esc` or a click outside cancels.
+- **Forward:** opens a popup over the messages with a search field and your chats. A click or `⏎` only marks the target (✓, named on the *Gửi tới …* row at the bottom); `⏎` again on the marked chat, or a click on that row, sends. `Esc` or a click outside cancels. With several messages selected, all of them go at once.
 
 **With the keyboard:** `Ctrl+B` (or a click on a message) selects messages, `↑` `↓` move, then:
 
@@ -289,6 +290,8 @@ Settings and the session live in `~/.config/bonagram/`:
 | `O` / `L` | Open a link (again: the next one) / copy every link of the message, hidden ones included |
 | `M` | Jump to the nearest @mention above, among the loaded messages |
 | `Esc` | Stop selecting |
+
+**Several messages at once:** `Space` (or *Chọn* in the right-click menu) marks a message with ✓, up to 100. From then on a click marks or unmarks, and `F`, `C`, `D` and the right-click menu act on all marked messages: forward them in one go, copy them (with names when several people wrote them), or delete **yours** among them for everybody. `Esc` drops the marks.
 
 **Selecting text:** drag over the text of messages; releasing the mouse copies it. A drag across several messages takes only what they say, not the names, times or read marks in between.
 
@@ -323,7 +326,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 
 | Key | Action |
 |---|---|
-| `Ctrl+K` | Search chats (and people, groups on Telegram) |
+| `Ctrl+K` | Search chats, people and groups on Telegram, and the messages of every chat |
 | `Ctrl+N` / `Ctrl+P` | Next / previous chat |
 | `Ctrl+G` | Chat with unread messages |
 | `Ctrl+T` / `Ctrl+Y` | Next / previous topic |
@@ -472,7 +475,7 @@ set -g mouse on
 
 **Also:**
 - Reactions are 7 fixed emoji; a chat that does not allow one (Saved Messages, for example) makes Telegram refuse it and the app says so.
-- Forwarding is one message at a time, keeping the original sender. Sent files and forwards show after a few seconds, when the app reloads the chat.
+- Forwarding keeps the original sender. Sent files and forwards show after a few seconds, when the app reloads the chat.
 - Telegram allows 4,096 characters per message, 1,024 per file caption. Pasting the full path of an existing file (as text) attaches the file; type the path to send it as text.
 - Vietnamese interface only, one fixed dark theme.
 - The app shows as a new device in Telegram › Settings › Devices. Signing in many times in a row can make Telegram pause sending codes (FLOOD_WAIT): wait and retry.

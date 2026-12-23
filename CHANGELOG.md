@@ -36,6 +36,8 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - Polls show their options and results and can be voted in, with a click or from the message menu.
 - Unsent text is kept when the app quits.
 - Muting, pinned chats and the Archive follow what you change on your other devices.
+- `Ctrl+K` also searches the messages of every chat: they are listed under the chats and people found, and choosing one opens its chat at that message, without marking anything unread there as read.
+- Several messages at once: `Space` (or *Chọn* in the message menu) marks messages, then `F` forwards, `C` copies and `D` deletes all of them.
 
 ## v0.6.0
 

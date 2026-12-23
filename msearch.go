@@ -229,18 +229,26 @@ func (m *model) onSearchResult(r searchMsg) {
 func (m *model) onAround(a aroundMsg) tea.Cmd {
 	if a.err != nil {
 		m.err = "mở tin lỗi: " + errText(a.err)
+		if a.key == m.opening { // the empty view now says it failed
+			m.opening = ""
+			m.render()
+		}
 		return nil
 	}
 	i := indexOfID(a.lines, a.id)
 	if a.jump && i < 0 && a.mk == m.mk() {
-		return m.toastCmd("Không tìm thấy tin gốc, có thể đã bị xoá")
+		cmd := m.toastCmd("Không tìm thấy tin gốc, có thể đã bị xoá")
+		if _, ok := m.msgs[a.mk]; !ok { // opened for that message: show the chat all the same
+			cmd = tea.Batch(cmd, m.loadCmd(*m.curChat(), a.mk))
+		}
+		return cmd
 	}
 	if i < 0 || (m.ms == nil && !a.jump) || a.mk != m.mk() {
 		return nil
 	}
 	m.stopMsgSearch()
 	m.msgs[a.mk], m.more[a.mk], m.detached[a.mk] = append(a.lines, notSent(m.msgs[a.mk])...), true, true
-	m.bsel, m.browse = i, true
+	m.bsel, m.browse, m.opening = i, true, ""
 	m.in.Blur()
 	m.layout()
 	m.render()
@@ -259,25 +267,35 @@ func (m *model) backToLatest() tea.Cmd {
 	return m.loadCmd(*c, mk)
 }
 
+// excerpt splits text around the match h (from matchAt) and keeps the match in view: what comes before it starts
+// up to lead runes earlier, at a word. Without a match all of text is before.
+func excerpt(text string, h [2]int, lead int) (before, match, after string) {
+	if h[0] < 0 {
+		return text, "", ""
+	}
+	rs, from, dots := []rune(text), 0, ""
+	if h[0] > lead {
+		from, dots = h[0]-lead, "…"
+		for j := from; j < h[0]; j++ {
+			if rs[j] == ' ' {
+				from = j + 1
+				break
+			}
+		}
+	}
+	return dots + string(rs[from:h[0]]), string(rs[h[0]:h[1]]), string(rs[h[1]:])
+}
+
 // renderResults draws the search results in place of the messages.
 func (m *model) renderResults() {
 	s := m.ms
 	m.lineAt, m.hits, m.links, m.nLines, m.quoteAt = m.lineAt[:0], m.hits[:0], m.links[:0], len(s.res), m.quoteAt[:0]
 	rows := make([]string, len(s.res))
 	for i, l := range s.res {
-		rs, text := []rune(flat(l.text)), flat(l.text)
+		text := flat(l.text)
 		if h := s.hit[i]; h[0] >= 0 {
-			from, lead := 0, ""
-			if h[0] > 20 { // keep the match in view: start up to 20 runes before it, at a word
-				from, lead = h[0]-20, "…"
-				for j := from; j < h[0]; j++ {
-					if rs[j] == ' ' {
-						from = j + 1
-						break
-					}
-				}
-			}
-			text = lead + string(rs[from:h[0]]) + inkB(cAccent, string(rs[h[0]:h[1]])) + string(rs[h[1]:])
+			before, match, after := excerpt(text, h, 20)
+			text = before + inkB(cAccent, match) + after
 		}
 		bar, head := " ", fg(cMuted).Render(l.at.Format("02/01 15:04"))+"  "+nameStyle(l.from).Render(l.from)+": "
 		row := ansi.Truncate(bar+" "+head+text, max(m.vp.Width-1, 1), "…")

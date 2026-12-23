@@ -56,6 +56,7 @@ type chat struct {
 	forum     bool
 	topics    []topic // nil until loaded (forum only)
 	topic     int     // selected topic id, 0 = not a forum
+	hit       int     // a search result: the message found in this chat (searchall.go); 0 for a chat
 }
 
 type line struct {
@@ -731,8 +732,7 @@ func linesOf(res tg.MessagesMessagesClass) []line {
 	if !ok {
 		return nil
 	}
-	chats := tg.ChatClassArray(mm.GetChats())
-	ent := peer.NewEntities(tg.UserClassArray(mm.GetUsers()).UserToMap(), chats.ChatToMap(), chats.ChannelToMap())
+	ent := entitiesOf(mm)
 	var out []line
 	for _, mc := range mm.GetMessages() {
 		if nm, ok := mc.AsNotEmpty(); ok {
