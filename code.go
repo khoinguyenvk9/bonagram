@@ -293,6 +293,7 @@ func linkSpans(r int, row string) []linkSpan {
 type hitSpec struct {
 	idx, w int
 	text   string
+	rows   int // rows of the block, its title row included
 }
 
 type copyHit struct {
@@ -303,7 +304,8 @@ type copyHit struct {
 var inlineCode = lipgloss.NewStyle().Foreground(lipgloss.Color(cFg)).Background(lipgloss.Color(cDivider))
 
 // body draws the text of a message: wrapped plain text, or, when it has code, paragraphs and code blocks.
-func (m *model) body(l line, bw, cw int) ([]string, []hitSpec) {
+// cards is how many of the last rows are a file or location card (not text: a drag does not mark them).
+func (m *model) body(l line, bw, cw int) (rows []string, hits []hitSpec, cards int) {
 	style := func(s string) string { return s } // own messages are marked by their background, not their colour
 	wrap := func(s string) []string {
 		var out []string
@@ -329,10 +331,9 @@ func (m *model) body(l line, bw, cw int) ([]string, []hitSpec) {
 				out = append(out, style(b))
 			}
 		}
-		return append(out, card...), nil
+		return append(out, card...), nil, len(card)
 	}
 	var out []string
-	var hits []hitSpec
 	offs := make([]int, len(l.segs)+1) // where each piece starts, in UTF-16 units of the message
 	for k, s := range l.segs {
 		offs[k+1] = offs[k] + len(utf16.Encode([]rune(s.raw)))
@@ -340,7 +341,7 @@ func (m *model) body(l line, bw, cw int) ([]string, []hitSpec) {
 	for i := 0; i < len(l.segs); {
 		if s := l.segs[i]; s.kind == segPre {
 			rows, w := codeBlock(s, min(cw, maxBlock))
-			hits = append(hits, hitSpec{len(out), w, strings.TrimRight(s.raw, "\n")})
+			hits = append(hits, hitSpec{len(out), w, strings.TrimRight(s.raw, "\n"), len(rows)})
 			out = append(out, rows...)
 			i++
 			continue
@@ -386,12 +387,12 @@ func (m *model) body(l line, bw, cw int) ([]string, []hitSpec) {
 	}
 	if l.msg != nil {
 		if card := mediaCard(l.msg, bw, m.hover); card != nil {
-			out = append(out, card...)
+			out, cards = append(out, card...), len(card)
 		} else if tag := mediaTag(l.msg.Media); tag != "" {
 			out = append(out, style(tag))
 		}
 	}
-	return out, hits
+	return out, hits, cards
 }
 
 // codeBlock draws a block: a header with the language and the copy button, then the code on a darker

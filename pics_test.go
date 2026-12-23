@@ -80,7 +80,7 @@ func TestDeletedPhotoCanStillBeOpened(t *testing.T) {
 	for name, open := range map[string]func() tea.Cmd{
 		"click": func() tea.Cmd {
 			m := a.m()
-			return a.send(tea.MouseMsg{X: m.side + 5, Y: m.msgY() + m.lineAt[0] + 1 - m.vp.YOffset, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+			return clickAt(a.send, m.side+5, m.msgY()+m.lineAt[0]+1-m.vp.YOffset)
 		},
 		"enter": func() tea.Cmd {
 			m := a.m()

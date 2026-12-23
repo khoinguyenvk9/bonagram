@@ -12,6 +12,14 @@ import (
 
 const gutter = 2 // the bar and the space before every message row
 
+// cols is the part of a drawn row a drag can mark, columns [x0, x1): the text of a message. Rows that are not
+// message text (names, times, ✓✓, days, quotes, pictures, reactions) have none, and neither has the blank that
+// pushes an own message to the right: all of those were once swept along, in the marking and in the copy.
+type cols struct{ x0, x1 int }
+
+// toRowEnd as x1: up to the last cell of the row that is not blank (selSpan measures the row when asked).
+const toRowEnd = 1 << 30
+
 // selection is a drag in the message view, in content coordinates (row of the whole view, column of the row).
 type selection struct {
 	on, has        bool // dragging now / a range is marked (it stays until the next key or click)
@@ -31,12 +39,12 @@ func (s selection) bounds() (r0, c0, r1, c1 int) {
 // span is the part of row r (0-based, among rows) that the selection covers: columns [from, to).
 func (m *model) selSpan(r int) (from, to int, ok bool) {
 	r0, c0, r1, c1 := m.txt.bounds()
-	if r < r0 || r > r1 || r >= len(m.rows) {
+	if r < r0 || r > r1 || r >= len(m.rows) || r >= len(m.rowSel) {
 		return 0, 0, false
 	}
-	from, to = gutter, ansi.StringWidth(strings.TrimRight(ansi.Strip(m.rows[r]), " "))
+	from, to = m.rowSel[r].x0, min(m.rowSel[r].x1, ansi.StringWidth(strings.TrimRight(ansi.Strip(m.rows[r]), " ")))
 	if r == r0 {
-		from = max(c0, gutter)
+		from = max(c0, from)
 	}
 	if r == r1 {
 		to = min(to, c1+1)
@@ -59,17 +67,12 @@ func (m *model) paintContent() {
 	m.setContent(rows)
 }
 
-// selText is the plain text under the selection, one line per row. Own messages are pushed to the right
-// with spaces, so those rows lose their leading ones.
+// selText is the plain text under the selection, one line per row.
 func (m *model) selText() string {
 	var out []string
 	for r, row := range m.rows {
 		if from, to, ok := m.selSpan(r); ok {
-			s := strings.TrimRight(ansi.Strip(ansi.Cut(row, from, to)), " ")
-			if m.rowOut[r] {
-				s = strings.TrimLeft(s, " ")
-			}
-			out = append(out, s)
+			out = append(out, strings.TrimRight(ansi.Strip(ansi.Cut(row, from, to)), " "))
 		}
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
@@ -114,17 +117,25 @@ func (m *model) dragSel(e tea.MouseMsg) {
 	m.paintContent()
 }
 
-// endSel finishes the drag: a drag copies the selected text, a click that lands on the link it started on opens it.
+// endSel finishes the drag: a drag copies the selected text and nothing else. Without one it was a click: on
+// the link it started on it opens that, anywhere else in the cell it started in it is a click on the message
+// (clickMessage). The click used to act on the press, so starting a drag highlighted the message and opened
+// its photo.
 func (m *model) endSel(e tea.MouseMsg) tea.Cmd {
 	m.txt.on = false
 	if !m.txt.has {
-		if r, c, ok := m.cell(e.X, e.Y); ok && m.txt.url != "" {
-			if l := m.linkAt(r, c); l != nil && l.url == m.txt.url {
-				if id, ok := strings.CutPrefix(l.url, senderURL); ok {
-					return m.clickSender(id)
-				}
-				return openLinkCmd(l.url)
+		r, c, ok := m.cell(e.X, e.Y)
+		if !ok {
+			return nil
+		}
+		if l := m.linkAt(r, c); l != nil && m.txt.url != "" && l.url == m.txt.url {
+			if id, ok := strings.CutPrefix(l.url, senderURL); ok {
+				return m.clickSender(id)
 			}
+			return openLinkCmd(l.url)
+		}
+		if r == m.txt.r0 && c == m.txt.c0 {
+			return m.clickMessage(e.X, e.Y)
 		}
 		return nil
 	}

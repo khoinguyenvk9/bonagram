@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/gotd/td/telegram/downloader"
 	"github.com/gotd/td/tg"
@@ -173,19 +174,44 @@ func fetch(ctx context.Context, api *tg.Client, loc tg.InputFileLocationClass, p
 	return fetchP(ctx, api, loc, path, nil)
 }
 
+// stallFor is how long a download may go without a new part before it is given up; a variable so tests wait less.
+// shortcut: gotd reports progress per whole part (512 KB), so a link under ~9 KB/s or a FLOOD_WAIT over a
+// minute is stopped too; if that is seen, count gotd's retry events and stop only when requests are failing.
+var stallFor = time.Minute
+
+var errStalled = errors.New("download stalled")
+
 // fetchP is fetch telling pr (may be nil) how many bytes arrived. The size is not given to the downloader: with
 // it, a download the server cut short came out padded to the size instead of failing the size check.
+// gotd retries a part that timed out without end (a photo kept in another data centre whose connection cannot
+// be made: 15 s per try, for ever) and a request nobody answers has no deadline, so "Đang tải…" stayed for
+// good: the download is stopped here when no part arrived for stallFor, saying the last error gotd retried.
 func fetchP(ctx context.Context, api *tg.Client, loc tg.InputFileLocationClass, path string, pr *xfer) (string, error) {
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
 	tmp := path + ".part"
-	b := downloader.NewDownloader().Download(api, loc)
-	if pr != nil {
-		b = b.WithProgress(pr.got)
-	}
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	dog := time.AfterFunc(stallFor, func() { stop(errStalled) })
+	defer dog.Stop()
+	var last atomic.Pointer[string]
+	b := downloader.NewDownloader().Download(api, loc).
+		WithRetryHandler(func(e downloader.RetryEvent) { s := e.Err.Error(); last.Store(&s) }).
+		WithProgress(func(done, total int64) {
+			dog.Reset(stallFor)
+			if pr != nil {
+				pr.got(done, total)
+			}
+		})
 	if _, err := b.ToPath(ctx, tmp); err != nil {
 		os.Remove(tmp)
+		if context.Cause(ctx) == errStalled {
+			err = fmt.Errorf("không nhận được dữ liệu trong %d giây", int(stallFor.Seconds()))
+			if s := last.Load(); s != nil {
+				err = fmt.Errorf("%w (%s)", err, *s)
+			}
+		}
 		return "", err
 	}
 	return path, os.Rename(tmp, path)
@@ -202,6 +228,26 @@ func downloadPhoto(ctx context.Context, api *tg.Client, p *tg.Photo, thumb bool)
 	}
 	loc := &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: typ}
 	return fetch(ctx, api, loc, filepath.Join(dir, fmt.Sprintf("p%d-%s.jpg", p.ID, typ)))
+}
+
+// photoOfMessage fetches the photo of message id into the cache. The file reference of an old message has
+// expired by the time it is opened: the message is then read again and the photo fetched with the new one
+// (files do the same in mediaCmd).
+func photoOfMessage(ctx context.Context, api *tg.Client, peer tg.InputPeerClass, id int, p *tg.Photo) (string, error) {
+	path, err := downloadPhoto(ctx, api, p, false)
+	if !downloader.IsFileReferenceError(err) || peer == nil || id == 0 {
+		return path, err
+	}
+	res, e := getMessages(ctx, api, peer, []tg.InputMessageClass{&tg.InputMessageID{ID: id}})
+	if e != nil {
+		return "", err
+	}
+	for _, l := range linesOf(res) {
+		if np, ok := photoOf(l.msg); ok && l.id == id {
+			return downloadPhoto(ctx, api, np, false)
+		}
+	}
+	return "", err
 }
 
 // imageDocOf is a picture sent as a file ("without compression"): a document of an image type that is not a
@@ -229,7 +275,8 @@ func downloadDocThumb(ctx context.Context, api *tg.Client, d *tg.Document, typ s
 func docName(d *tg.Document) string {
 	for _, a := range d.Attributes {
 		if f, ok := a.(*tg.DocumentAttributeFilename); ok {
-			if n := filepath.Base(strings.ReplaceAll(f.FileName, "\x00", "")); n != "." && n != ".." && n != string(filepath.Separator) {
+			// remote text that reaches notices and paths: no control characters (clean), one line
+			if n := filepath.Base(flat(clean(f.FileName))); n != "." && n != ".." && n != string(filepath.Separator) {
 				return n
 			}
 		}
@@ -279,8 +326,15 @@ func downloadSticker(ctx context.Context, api *tg.Client, d *tg.Document) (strin
 	return fetch(ctx, api, loc, filepath.Join(dir, fmt.Sprintf("s%d.webp", d.ID)))
 }
 
-// downloadsDir is where received files are saved: the user's Downloads folder, so they can be found.
+// downloadsTo is the folder of BONAGRAM_DOWNLOADS ("" = the user's Downloads folder), set once at start.
+var downloadsTo string
+
+// downloadsDir is where received files are saved: the user's Downloads folder, so they can be found, or the
+// folder they set. A set folder that cannot be made is an error (said in the app), not a silent other place.
 func downloadsDir() (string, error) {
+	if downloadsTo != "" {
+		return downloadsTo, os.MkdirAll(downloadsTo, 0o755)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return cacheDir()
@@ -324,6 +378,36 @@ func downloadDoc(ctx context.Context, api *tg.Client, d *tg.Document, pr *xfer) 
 		return "", fmt.Errorf("tệp tải về thiếu (%s / %s)", humanSize(st.Size()), humanSize(d.Size))
 	}
 	return path, nil
+}
+
+// photoName is the name a photo gets in the Downloads folder: Telegram photos have none, so when it was sent.
+func photoName(at time.Time) string { return "photo-" + at.Format("2006-01-02-150405") + ".jpg" }
+
+// keepPhoto copies a fetched photo (a file of the cache or the journal) into the Downloads folder as name and
+// returns where it is; a picture already there (sent as a file, or saved before) is not copied again.
+// shortcut: another photo of the same second and byte size counts as saved (savePath), put the message id in
+// the name if that ever happens.
+func keepPhoto(src, name string) (string, error) {
+	dir, err := downloadsDir()
+	if err != nil {
+		return "", err
+	}
+	if filepath.Dir(src) == dir {
+		return src, nil
+	}
+	st, err := os.Stat(src)
+	if err != nil {
+		return "", err
+	}
+	dst := savePath(dir, name, st.Size())
+	if _, err := os.Stat(dst); err == nil {
+		return dst, nil
+	}
+	if err := copyFile(src, dst); err != nil {
+		os.Remove(dst)
+		return "", err
+	}
+	return dst, nil
 }
 
 // revealFile shows a file in the file manager; a variable so tests do not start programs.
@@ -382,6 +466,11 @@ func renderImage(path string, maxC, maxR int) (picture, error) {
 	if err != nil {
 		return picture{}, err
 	}
+	return drawImage(img, maxC, maxR)
+}
+
+// drawImage is renderImage of a picture already read.
+func drawImage(img image.Image, maxC, maxR int) (picture, error) {
 	b := img.Bounds()
 	if b.Dx() < 1 || b.Dy() < 1 {
 		return picture{}, errors.New("ảnh rỗng")

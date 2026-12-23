@@ -70,6 +70,7 @@ type line struct {
 	segs      []seg       // code blocks / inline code of the text; nil when it has none
 	msg       *tg.Message // media lives here; nil for service messages and our own pending lines
 	event     bool        // a service message (someone joined, a title changed...): text says what happened
+	failed    bool        // our own message Telegram did not take (sentMsg with an error): drawn "chưa gửi được"
 	gone      bool        // deleted by its author: kept from the journal or from before the deletion (journal.go)
 }
 
@@ -362,7 +363,7 @@ func addLine(ls []line, l line) []line {
 			}
 			return ls
 		}
-		if l.out && l.id != 0 && ls[i].id == 0 && ls[i].text == l.text {
+		if l.out && l.id != 0 && ls[i].id == 0 && !ls[i].failed && ls[i].text == l.text {
 			ls[i].id, ls[i].msg, ls[i].segs = l.id, l.msg, l.segs
 			return ls
 		}

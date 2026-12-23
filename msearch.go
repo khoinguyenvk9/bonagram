@@ -286,7 +286,10 @@ func (m *model) renderResults() {
 		}
 		rows[i] = row
 	}
-	m.rows, m.rowOut = rows, make([]bool, len(rows))
+	m.rows, m.rowSel = rows, make([]cols, len(rows))
+	for i := range m.rowSel { // a result is one row: all of it can be marked
+		m.rowSel[i] = cols{gutter, m.vp.Width}
+	}
 	m.setContent(rows)
 	switch {
 	case s.sel < m.vp.YOffset:

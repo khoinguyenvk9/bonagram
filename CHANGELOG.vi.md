@@ -15,6 +15,16 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Link nằm sau chữ không còn in địa chỉ ra sau chữ; địa chỉ hiện trên thanh tiêu đề khi rê chuột lên link.
 - Nhãn đính kèm bằng tiếng Việt (`[ảnh]`, `[tệp]`, `[vị trí]`…), ❤ hiện đúng dạng emoji, gợi ý phím dưới ô soạn tin không còn bị cắt giữa chữ.
 - Đổi thư mục chat bằng `Ctrl+Shift+↓` / `Ctrl+Shift+↑` (giống Telegram Desktop); `Ctrl+L` giờ là vẽ lại màn hình.
+- Sửa lỗi: ảnh không tải được thì dòng *Đang tải ảnh…* nằm mãi trên thanh tiêu đề. Giờ lượt tải nào 60 giây không nhận được dữ liệu sẽ dừng và báo lý do.
+- *Lưu ảnh* trong menu tin nhắn, và phím `S` khi đang xem ảnh, lưu ảnh vào thư mục tải xuống. `BONAGRAM_DOWNLOADS` đặt một thư mục cho mọi thứ ứng dụng lưu (chưa có thì tự tạo).
+- Xem ảnh phóng to được: `+` / `-` tới ×8, phím mũi tên để dời, `0` về vừa khung.
+- `Esc` khi không còn gì để huỷ sẽ đóng chat đang mở, như Telegram: tin nhắn khuất khỏi màn hình, bản nháp được giữ.
+- Kéo chuột chỉ bôi chữ của tin nhắn (không lấy tên, giờ, dấu đã đọc, vạch ngày, trích dẫn, thẻ tệp hay tiêu đề khối code), và code được chép đúng như đã viết.
+- Bấm vào tin nhắn và vào nút *Tệp* / *Gửi* có tác dụng lúc nhả chuột, nên bắt đầu kéo để bôi chữ không còn chọn tin hay mở ảnh.
+- Tin gửi không được sẽ quay lại ô soạn tin (kèm tin đang trả lời và @nhắc tên); nếu bạn đang viết dở tin khác thì nó ở lại trong danh sách với dấu *chưa gửi được*.
+- Thông báo: một lỗi không còn che các thông báo sau nó, thông báo dài xuống dòng thứ hai, lỗi bắt chờ và hết thời gian chờ của Telegram được nói bằng tiếng Việt.
+- Mở chat, tìm kiếm và tải tin cũ sẽ thôi chờ sau 30 giây không có trả lời thay vì chờ mãi; chat trống nói rõ đang tải, tải lỗi hay thật sự chưa có tin.
+- Sửa lỗi: ảnh của tin cũ không mở được khi tham chiếu tệp đã hết hạn.
 
 ## v0.6.0
 

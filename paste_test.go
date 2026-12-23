@@ -60,8 +60,7 @@ func TestDropAndPasteStageFiles(t *testing.T) {
 		t.Fatalf("pasted text is typed: %q", m.in.Value())
 	}
 
-	a.send(tea.KeyMsg{Type: tea.KeyEsc})
-	a.send(tea.KeyMsg{Type: tea.KeyEsc})
+	a.send(tea.KeyMsg{Type: tea.KeyEsc}) // drops the attachment (one more Esc would close the chat)
 	m = a.m()
 	m.in.SetValue(f) // typed, not pasted: Enter attaches instead of sending the path
 	a.set(m)

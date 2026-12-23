@@ -235,6 +235,8 @@ Settings and the session live in `~/.config/bonagram/`:
 ### Writing and sending
 
 - **Send:** type and press `⏎`. **New line:** `⌥⏎` (Alt+Enter) or `Ctrl+J`. The box grows up to 6 rows, then scrolls; pasted text keeps its lines. Most terminals send `Shift+Enter` as plain `Enter`; set yours to send it as `Alt+Enter` (possible in iTerm2, Ghostty, Kitty) and `Shift+Enter` makes a new line too.
+- **Notices and errors:** the box at the right of the title row shows notices for a few seconds, progress, and errors. An error stays until `Esc` or your next action, but a newer notice shows over it; a long one continues on the row below. Errors from Telegram are said in Vietnamese where the app knows them (*Telegram bắt chờ 30 giây* = wait 30 s, *Telegram không trả lời* = no answer in time).
+- **A message that could not be sent** comes back into the message box as you typed it, so `⏎` tries again; if you were already writing something else it stays in the chat marked *chưa gửi được* (not sent).
 - **Reply:** `Ctrl+R` (newest message), or select a message and press `⏎`, or right-click › *Trả lời* (reply). `Esc` cancels.
 - **Emoji:** type `:` at the start of a word and 2+ letters (`:haha`, `:camon`, `:tim`, `:like`, `:pho`): `←` `→` pick, `Tab` or `⏎` insert. Names are English and accent-free Vietnamese.
 - **Mentions:** in a group, type `@` at the start of a word to list members; `↑` `↓` pick, `Tab` or `⏎` insert. Members without a username are still notified. Some large groups hide their member list; the app then says it cannot read it.
@@ -265,7 +267,7 @@ Settings and the session live in `~/.config/bonagram/`:
 **Right-click a message** for its menu:
 
 - The top row holds **7 quick reactions**: click one (or press `1`…`7`) to react at once; one you gave has its own background, click it again to take it back.
-- Below come the actions, each with an icon and its key: **Trả lời** (reply), **Xem ảnh / Tải tệp** (view photo / download file), **Chép** (copy), **Mở link / Chép link** (open / copy link), **Ghim** (pin), **Chuyển tiếp** (forward), **Sửa** (edit), **Xoá** (delete). Edit and delete only on your own messages.
+- Below come the actions, each with an icon and its key: **Trả lời** (reply), **Xem ảnh / Lưu ảnh / Tải tệp** (view photo / save photo / download file), **Chép** (copy), **Mở link / Chép link** (open / copy link), **Ghim** (pin), **Chuyển tiếp** (forward), **Sửa** (edit), **Xoá** (delete). Edit and delete only on your own messages.
 - **Nhắn riêng cho …** (message privately), on someone else's message in a group: opens the private chat with them. A click on the name above a message does the same. It works for people without a username, whom `Ctrl+K` cannot find.
 - **Ai đã thả react ›** (who reacted), on a message with reactions: each person with their emoji, rows on top to show one emoji only; click a person to open the chat with them. Nobody is told that you looked. In groups Telegram shows the list only for small groups (the entry is left out otherwise) and never in channels; at most 100 people are fetched, the title says when there are more.
 - **Ghim** (pin) opens a sub-menu: in a group, *Ghim và báo cho mọi người* (pin and notify) or *Ghim im lặng* (pin silently; needs admin rights); in a private chat, *Ghim cho cả hai bên* (for both) or *Chỉ ghim cho tôi* (only for me). A pinned message offers *Bỏ ghim* (unpin) instead.
@@ -286,11 +288,11 @@ Settings and the session live in `~/.config/bonagram/`:
 | `M` | Jump to the nearest @mention above, among the loaded messages |
 | `Esc` | Stop selecting |
 
-**Selecting text:** drag over the text of messages; releasing the mouse copies it.
+**Selecting text:** drag over the text of messages; releasing the mouse copies it. A drag across several messages takes only what they say, not the names, times or read marks in between.
 
 ### Images, video and files
 
-**Images** (`⏎` or a click views one full screen; `Esc`/`Q` closes, `O` opens it in the system app):
+**Images** (`⏎` or a click views one full screen; `Esc`/`Q` closes, `+`/`-` zoom in and out (up to ×8), the arrows move over a zoomed picture and `0` fits it again, `S` saves it into **Downloads** as `photo-<date>-<time>.jpg`, `O` opens it in the system app; right-click › *Lưu ảnh* (save photo) saves without viewing):
 
 | Terminal | In the message list | Full-screen viewer |
 |---|---|---|
@@ -303,7 +305,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 
 **Video and GIFs:** `⏎` downloads and, with [mpv](https://mpv.io) installed, plays it right in the terminal (`q` returns to the app); without mpv the system player opens it. Install: `brew install mpv`, `apt install mpv` or `winget install mpv`.
 
-**Files** show as one line, `PDF  name  2.3 MB  ⏎ tải` (download). `⏎` saves into **Downloads**, with the percent and MB in the title bar while it downloads (`Ctrl+X` stops it and removes the half file) (the same name and size is reused, a different file becomes `name (1).ext`). Familiar kinds (images, video, audio, PDF, text, Office) open in the system app; others are only shown in the file manager and **never run**, because opening any file from a chat could run code. Expired file references are refreshed by themselves.
+**Files** show as one line, `PDF  name  2.3 MB  ⏎ tải` (download). `⏎` saves into **Downloads** (change it with `BONAGRAM_DOWNLOADS`), with the percent and MB in the title bar while it downloads (`Ctrl+X` stops it and removes the half file) (the same name and size is reused, a different file becomes `name (1).ext`). Familiar kinds (images, video, audio, PDF, text, Office) open in the system app; others are only shown in the file manager and **never run**, because opening any file from a chat could run code. Expired file references are refreshed by themselves.
 
 **Locations** show as one line with a *Mở bản đồ ↗* (open map) link to Google Maps.
 
@@ -342,7 +344,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Move in the message box |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Undo / delete a word / delete to the line start |
 | `:name` / `@name` | Emoji / mention suggestions |
-| `Esc` | Cancel a reply, an edit, the picked files |
+| `Esc` | Cancel a reply, an edit, the picked files; put an error away. With nothing left to cancel, `Esc` closes the open chat: the pane asks to choose a chat again, so its messages are off the screen (the draft is kept) |
 
 **Mouse**
 
@@ -385,8 +387,10 @@ BONAGRAM_FPS=60
 | `BONAGRAM_IMAGES` | detected | `kitty`, `iterm`, `sixel` or `blocks`: force how images are drawn |
 | `BONAGRAM_FPS` | `60` (10–120) | Frame rate cap; lower uses less CPU but feels less smooth |
 | `BONAGRAM_GHOST` | on | `off` sends typing and online status like the official apps (read marks are always sent) |
+| `BONAGRAM_DOWNLOADS` | `~/Downloads` | Folder downloaded files and saved photos go to, e.g. `~/Downloads/Telegram` (created when missing; a full path or one starting with `~`) |
 | `BONAGRAM_KEEP` | `7` (0–365) | Days the [message journal](#message-journal) keeps others' messages and photos; `0` turns it off |
 | `BONAGRAM_ICONS` | on | `off` drops the menu icons (needed when the terminal font is not a Nerd Font: they show as boxes) |
+| `BONAGRAM_NOTIFY_PREVIEW` | on | `off` hides the message text in desktop notifications: they only say who wrote, in which chat. The notice inside the app still shows the text |
 
 ### Message journal
 

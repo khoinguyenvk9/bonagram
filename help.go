@@ -70,7 +70,8 @@ var helpDoc = []helpSection{
 		{"Ctrl+U / Ctrl+W", "Xoá tới đầu dòng / xoá từng từ"},
 		{"Ctrl+Z", "Hoàn tác"},
 		{":tên", "Gợi ý emoji (:haha, :camon): ←→ chọn, Tab chèn"},
-		{"Esc", "Huỷ trả lời hoặc sửa tin"},
+		{"Esc", "Huỷ trả lời hoặc sửa tin; cất dòng lỗi"},
+		{"Esc lần nữa", "Đóng chat đang mở: tin nhắn khuất khỏi màn hình"},
 		{"@ (trong nhóm)", "Gợi ý thành viên: ↑↓ chọn, Tab/Enter chèn, Esc đóng"},
 		{"Ctrl+O / nút Tệp", "Mở hộp chọn tệp (chọn được nhiều tệp)"},
 		{"Ctrl+V", "Đính kèm ảnh trong clipboard (ảnh chụp màn hình)"},
@@ -84,6 +85,8 @@ var helpDoc = []helpSection{
 	{"Chọn tin (Ctrl+B, hoặc click một tin)", [][2]string{
 		{"↑ ↓", "Di chuyển; ↑ ở tin đầu tiên tải thêm tin cũ"},
 		{"Enter / Ctrl+R", "Trả lời tin; ảnh mở, tệp tải vào Downloads (Esc/Q đóng ảnh)"},
+		{"S khi xem ảnh", "Lưu ảnh vào Downloads (hoặc chuột phải › Lưu ảnh)"},
+		{"+ − ←↑↓→ 0", "Khi xem ảnh: phóng to/thu nhỏ, dời, về vừa khung"},
 		{"C", "Chép khối code (bấm lại: khối kế); không có code: cả tin"},
 		{"E / D", "Sửa / xoá tin của bạn (xoá: bấm Y để xác nhận)"},
 		{"R", "Thả reaction: bấm số 1..7, bấm lại để bỏ"},
