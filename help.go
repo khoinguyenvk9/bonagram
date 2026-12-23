@@ -73,6 +73,8 @@ var helpDoc = []helpSection{
 		{"Esc", "Huỷ trả lời hoặc sửa tin; cất dòng lỗi"},
 		{"Esc lần nữa", "Đóng chat đang mở: tin nhắn khuất khỏi màn hình"},
 		{"@ (trong nhóm)", "Gợi ý thành viên: ↑↓ chọn, Tab/Enter chèn, Esc đóng"},
+		{"/ (chat có bot)", "Gợi ý lệnh của bot: ↑↓ chọn, Tab/Enter chèn"},
+		{"Nút của bot", "Bấm chuột, hoặc chuột phải › Nút của bot"},
 		{"Ctrl+O / nút Tệp", "Mở hộp chọn tệp (chọn được nhiều tệp)"},
 		{"Ctrl+V", "Đính kèm ảnh trong clipboard (ảnh chụp màn hình)"},
 		{"Kéo thả tệp", "Thả tệp/ảnh vào terminal là đính kèm luôn"},

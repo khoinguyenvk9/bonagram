@@ -25,6 +25,7 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Thông báo: một lỗi không còn che các thông báo sau nó, thông báo dài xuống dòng thứ hai, lỗi bắt chờ và hết thời gian chờ của Telegram được nói bằng tiếng Việt.
 - Mở chat, tìm kiếm và tải tin cũ sẽ thôi chờ sau 30 giây không có trả lời thay vì chờ mãi; chat trống nói rõ đang tải, tải lỗi hay thật sự chưa có tin.
 - Sửa lỗi: ảnh của tin cũ không mở được khi tham chiếu tệp đã hết hạn.
+- Bot: bấm được các nút dưới tin của bot (câu trả lời của bot hiện thành thông báo hoặc hộp cảnh báo, nút link mở địa chỉ, nút chép thì chép), bàn phím bot đưa ra được vẽ dưới tin cuối và gửi chữ của nút, và gõ `/` sẽ gợi ý lệnh của bot. Nút cần ứng dụng Telegram (mini app, game, thanh toán) chỉ báo là chưa làm được.
 
 ## v0.6.0
 

@@ -237,6 +237,7 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Send:** type and press `⏎`. **New line:** `⌥⏎` (Alt+Enter) or `Ctrl+J`. The box grows up to 6 rows, then scrolls; pasted text keeps its lines. Most terminals send `Shift+Enter` as plain `Enter`; set yours to send it as `Alt+Enter` (possible in iTerm2, Ghostty, Kitty) and `Shift+Enter` makes a new line too.
 - **Notices and errors:** the box at the right of the title row shows notices for a few seconds, progress, and errors. An error stays until `Esc` or your next action, but a newer notice shows over it; a long one continues on the row below. Errors from Telegram are said in Vietnamese where the app knows them (*Telegram bắt chờ 30 giây* = wait 30 s, *Telegram không trả lời* = no answer in time).
 - **A message that could not be sent** comes back into the message box as you typed it, so `⏎` tries again; if you were already writing something else it stays in the chat marked *chưa gửi được* (not sent).
+- **Bots:** the buttons under a bot's message are drawn under it and work with a click (or right-click › *Nút của bot*, the bot's buttons, without a mouse): a button that asks the bot shows its answer as a notice or, when the bot sends an alert, in a box that `Esc` closes; a link button opens the address, which the title row shows while the mouse is over it; a copy button copies. A second click is ignored until the bot has answered. The keyboard a bot offers instead of typing is drawn under the last message: a click sends that button's text. Typing `/` in a chat with a bot, or in a group, suggests the bots' commands (`↑` `↓` choose, `Tab`/`⏎` writes the command, `⏎` on a command typed in full sends it). Buttons that need the Telegram app (mini apps, games, payments, sharing your phone number or location) only say so.
 - **Reply:** `Ctrl+R` (newest message), or select a message and press `⏎`, or right-click › *Trả lời* (reply). `Esc` cancels.
 - **Emoji:** type `:` at the start of a word and 2+ letters (`:haha`, `:camon`, `:tim`, `:like`, `:pho`): `←` `→` pick, `Tab` or `⏎` insert. Names are English and accent-free Vietnamese.
 - **Mentions:** in a group, type `@` at the start of a word to list members; `↑` `↓` pick, `Tab` or `⏎` insert. Members without a username are still notified. Some large groups hide their member list; the app then says it cannot read it.
@@ -344,6 +345,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Move in the message box |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Undo / delete a word / delete to the line start |
 | `:name` / `@name` | Emoji / mention suggestions |
+| `/` | A bot's commands (in its chat or in a group) |
 | `Esc` | Cancel a reply, an edit, the picked files; put an error away. With nothing left to cancel, `Esc` closes the open chat: the pane asks to choose a chat again, so its messages are off the screen (the draft is kept) |
 
 **Mouse**
@@ -458,7 +460,7 @@ set -g mouse on
 
 ## 🚧 Limitations
 
-**Not supported yet:** sending voice messages, stickers, GIFs; playing voice messages in the app; secret chats, calls, stories; viewing archived chats; proxies; several accounts at once (to switch, delete `session.json`).
+**Not supported yet:** sending voice messages, stickers, GIFs; playing voice messages in the app; secret chats, calls, stories; bot mini apps, games, payments and inline mode (`@bot words`); viewing archived chats; proxies; several accounts at once (to switch, delete `session.json`).
 
 **Changes made on other devices** arrive live for new messages, edits, reactions and read state. These only show after reopening the chat or the app: pinning or unpinning messages or chats, muting, archived chats getting new messages. Messages deleted by others are **deliberately** kept, marked *đã xoá*, also after a restart through the [message journal](#message-journal).
 

@@ -90,6 +90,9 @@ func (m *model) menuFor(l line) []menuItem {
 	if ri := m.reactorsItem(c, l); ri != nil {
 		it = append(it, *ri)
 	}
+	if bi := m.botItem(l); bi != nil {
+		it = append(it, *bi)
+	}
 	if len(linksOf(l.msg)) > 0 {
 		it = append(it, menuItem{icon: icOpen, label: "Mở link", hint: "O", run: key("o")}, menuItem{icon: icLink, label: "Chép link", hint: "L", run: key("l")})
 	}
