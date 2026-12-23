@@ -126,9 +126,43 @@ func TestEditorPasteUndoAndDelete(t *testing.T) {
 	if e.Value() != "một\n" {
 		t.Fatalf("ctrl+u clears only the current line: %q", e.Value())
 	}
+	e.SetValue("một\nhai")
+	e.SetCursor(4)
 	e = typeKeys(e, "ctrl+u")
-	if e.Value() != "một" {
+	if e.Value() != "mộthai" {
 		t.Fatalf("at a line start ctrl+u joins the lines: %q", e.Value())
+	}
+}
+
+func TestCtrlUTwiceClearsTheBox(t *testing.T) {
+	const text = "một\nhai\nba bốn"
+	fresh := func() editor {
+		e := editor{Width: 40}
+		e.Focus()
+		e.SetValue(text)
+		e.SetCursor(6) // inside the second line: what follows the cursor goes too
+		return e
+	}
+	e := typeKeys(fresh(), "ctrl+u", "ctrl+u")
+	if e.Value() != "" || e.Position() != 0 || e.Height() != 1 {
+		t.Fatalf("twice in a row clears every line: %q pos %d h %d", e.Value(), e.Position(), e.Height())
+	}
+	if e = typeKeys(e, "ctrl+z", "ctrl+z"); e.Value() != text || e.Position() != 6 {
+		t.Fatalf("undo brings all of it back: %q pos %d", e.Value(), e.Position())
+	}
+	if e = typeKeys(fresh(), "ctrl+u", "left", "ctrl+u"); e.Value() != "\ni\nba bốn" {
+		t.Fatalf("with another key in between each press is on its own: %q", e.Value())
+	}
+	e = typeKeys(fresh(), "ctrl+u")
+	e.SetCursor(len([]rune(e.Value()))) // a click
+	if e = typeKeys(e, "ctrl+u"); e.Value() != "một\ni\n" {
+		t.Fatalf("a click in between counts too: %q", e.Value())
+	}
+	e = typeKeys(fresh(), "ctrl+u")
+	e.SetValue("chat khác\ndòng hai") // another chat's draft
+	e.CursorEnd()
+	if e = typeKeys(e, "ctrl+u"); e.Value() != "chat khác\n" {
+		t.Fatalf("the first press in another chat clears one line: %q", e.Value())
 	}
 }
 

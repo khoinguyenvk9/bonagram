@@ -531,11 +531,15 @@ func run(ctx context.Context) error {
 			if _, quit := msg.(tea.QuitMsg); quit {
 				forceExit()
 			}
+			if msg = answerBeat(msg); msg == nil {
+				return nil
+			}
 			return leak.filter(m, msg)
 		}
 		p := tea.NewProgram(mdl, tea.WithFPS(cfg.fps), tea.WithFilter(filter),
 			tea.WithOutput(lockedOut{os.Stdout}), tea.WithAltScreen(), tea.WithMouseAllMotion(),
 			tea.WithReportFocus(), tea.WithContext(ctx))
+		go stallWatch{path: filepath.Join(configDir(), stallFile), every: stallEvery, after: stallAfter, send: p.Send}.run(ctx)
 		done := make(chan error, 1)
 		go func() {
 			last, err := p.Run()

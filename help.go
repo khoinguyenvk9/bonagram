@@ -70,7 +70,7 @@ var helpDoc = []helpSection{
 		{"Enter", "Gửi tin"},
 		{"Alt+Enter, Ctrl+J", "Xuống dòng (dán nhiều dòng cũng giữ nguyên)"},
 		{"↑ ↓ Home End", "Lên / xuống dòng, về đầu / cuối dòng"},
-		{"Ctrl+U / Ctrl+W", "Xoá tới đầu dòng / xoá từng từ"},
+		{"Ctrl+U / Ctrl+W", "Xoá tới đầu dòng (hai lần: xoá hết) / xoá từng từ"},
 		{"Ctrl+Z", "Hoàn tác"},
 		{":tên", "Gợi ý emoji (:haha, :camon): ↑↓ chọn, Tab/Enter chèn"},
 		{"Esc", "Huỷ trả lời hoặc sửa tin; cất dòng lỗi"},

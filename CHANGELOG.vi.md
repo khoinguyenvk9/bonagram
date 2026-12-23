@@ -38,6 +38,8 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Tắt thông báo, chat ghim và chat lưu trữ cập nhật theo thay đổi bạn làm trên máy khác.
 - `Ctrl+K` tìm được cả tin nhắn trong mọi chat: kết quả nằm dưới các chat và người khớp, chọn một tin là mở chat đúng chỗ tin đó mà không biến tin chưa đọc ở đó thành đã đọc.
 - Thao tác trên nhiều tin cùng lúc: `Space` (hoặc *Chọn* trong menu tin nhắn) để đánh dấu, rồi `F` chuyển tiếp, `C` chép, `D` xoá tất cả.
+- Bấm `Ctrl+U` hai lần liền là xoá hết ô soạn tin, kể cả tin nhiều dòng (`Ctrl+Z` để lấy lại).
+- Khi app bị treo từ 2 giây trở lên, nó ghi chỗ đang kẹt và tải của máy vào `~/.config/bonagram/stall.log`, để không mất dấu nguyên nhân khi phải thoát app.
 
 ## v0.6.0
 

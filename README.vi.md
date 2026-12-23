@@ -196,6 +196,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 | `session.json` | Phiên đăng nhập: **quyền truy cập đầy đủ vào tài khoản**, giữ kín |
 | `width` | Độ rộng danh sách chat; `8` nghĩa là đang thu gọn |
 | `drafts.json` | Chữ gõ dở của từng chat, ghi lúc thoát app |
+| `stall.log` | Chỉ ghi khi app bị treo: kẹt ở đâu trong code và máy đang bận tới mức nào |
 | `help-seen` | Đánh dấu đã mở hướng dẫn lần đầu (xoá đi thì lần sau hiện lại) |
 
 ## 💬 Hướng dẫn sử dụng
@@ -254,7 +255,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
   | `[chữ](https://địa-chỉ)` | link nằm sau chữ |
 
   `*` và `_` đơn lẻ không phải ký hiệu, nên `snake_case` và `2*3` an toàn; đặt `\` trước ký hiệu để gõ nguyên văn. Khi sửa tin (`E`), định dạng được đổi lại thành ký hiệu nên không bị mất.
-- **Sửa gõ nhanh:** `Ctrl+Z` hoàn tác, `Ctrl+W` xoá một từ, `Ctrl+U` xoá tới đầu dòng, `Home` `End` (hoặc `Ctrl+A` `Ctrl+E`) về đầu, cuối dòng, `⌥←` `⌥→` nhảy từng từ, click để đặt con trỏ.
+- **Sửa gõ nhanh:** `Ctrl+Z` hoàn tác, `Ctrl+W` xoá một từ, `Ctrl+U` xoá tới đầu dòng (bấm hai lần liền: xoá hết cả ô), `Home` `End` (hoặc `Ctrl+A` `Ctrl+E`) về đầu, cuối dòng, `⌥←` `⌥→` nhảy từng từ, click để đặt con trỏ.
 - **Gửi ảnh và tệp** (một hoặc nhiều, kèm chú thích):
   1. Chọn tệp: bấm nút **kẹp giấy** (hoặc chữ `Tệp`) ở cuối ô soạn hoặc `Ctrl+O` để mở hộp chọn tệp; hoặc gõ `/file ~/Downloads/bao-cao.pdf ~/Pictures/a.png`; hoặc **kéo thả tệp** (từ Finder, hoặc ảnh thu nhỏ sau khi chụp màn hình) vào terminal: tệp được đính kèm luôn thay vì hiện đường dẫn; hoặc bấm **`Ctrl+V`** để đính kèm ảnh đang có trong clipboard (chụp màn hình vào clipboard bằng `⌃⇧⌘4`). Chữ đã gõ trước đó được giữ làm chú thích.
   2. Các tệp hiện ở dòng trên ô soạn. Gõ chú thích nếu muốn (định dạng như `**đậm**` dùng được), `⏎` để gửi, `Esc` để bỏ.
@@ -347,7 +348,7 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 | `Ctrl+V` | Đính kèm ảnh trong clipboard |
 | `Ctrl+X` | Huỷ gửi / tải tệp đang chạy, hoặc dừng tin thoại đang phát |
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Di chuyển trong ô soạn |
-| `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Hoàn tác / xoá một từ / xoá tới đầu dòng |
+| `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Hoàn tác / xoá một từ / xoá tới đầu dòng (hai lần liền: xoá hết cả ô) |
 | `:tên` / `@tên` | Gợi ý emoji / nhắc tên: `↑` `↓` chọn, `Tab`/`⏎` hoặc click để chèn, `Esc` đóng |
 | `/` | Lệnh của bot (trong chat với bot hoặc trong nhóm) |
 | `Esc` | Huỷ trả lời, huỷ sửa, bỏ tệp đã chọn; cất dòng lỗi. Khi không còn gì để huỷ, `Esc` đóng chat đang mở: khung bên phải quay về màn hình "chọn một chat", tin nhắn khuất khỏi màn hình (bản nháp được giữ) |
@@ -450,6 +451,7 @@ set -g mouse on
 | Báo `API_ID_INVALID` | `api_id`/`api_hash` sai: sửa trong `~/.config/bonagram/env` hoặc xoá file đó để nhập lại |
 | Kẹt khi kết nối | Kiểm tra mạng và VPN. App chưa hỗ trợ proxy |
 | *● Mất kết nối, đang nối lại…* ở dòng dưới cùng | App mất kết nối tới Telegram và đang tự nối lại. Tin gửi trong lúc này mang dấu `◷` cho tới khi gửi xong; tin bị lỡ được tải lại khi có mạng |
+| App bị treo | Thoát bằng cách nào cũng được, rồi xem cuối file `~/.config/bonagram/stall.log`: khi app không trả lời quá 2 giây, nó ghi vào đó chỗ đang kẹt và tải của máy (không có nội dung tin hay tên ai; tối đa khoảng 2 MB). Gửi kèm file này khi báo lỗi. Không có mục nào vào lúc đó nghĩa là bản thân app vẫn trả lời: hãy xem terminal hoặc máy |
 | Số điện thoại báo sai | Số bắt đầu bằng `0` bị đổi thành `+84…`; số nước khác gõ đủ `+<mã quốc gia>…` |
 | Không thấy chat lưu trữ | Chủ ý: chat Archived bị ẩn cho tới khi có tin mới; `Ctrl+K` tìm được theo tên |
 | Ảnh không hiện hoặc méo | Đặt `BONAGRAM_IMAGES=blocks`. Trong tmux ảnh luôn là khối màu |

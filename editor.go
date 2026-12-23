@@ -41,7 +41,8 @@ type editor struct {
 	focus bool
 	top   int // first row shown
 	undo  []edSnap
-	typed bool // the last change was typing a letter: the next one joins the same undo step
+	typed bool   // the last change was typing a letter: the next one joins the same undo step
+	wiped [2]int // ver and pos after the last Ctrl+U: still the same at the next one = pressed twice in a row
 
 	ver            int    // bumped on every change of val
 	wrap           []vrow // rows() for (wrapVer, wrapW), kept by fix: rows is asked for several times per key
@@ -343,12 +344,15 @@ func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 		e.cut(e.wordLeft(), e.pos)
 	case "alt+d", "alt+delete":
 		e.cut(e.pos, e.wordRight())
-	case "ctrl+u": // to the start of the line; at the start, the newline before it
-		if s := e.lineStart(); s < e.pos {
+	case "ctrl+u": // to the start of the line; at the start, the newline before it; twice in a row, everything
+		if s := e.lineStart(); e.wiped == [2]int{e.ver, e.pos} {
+			e.cut(0, len(e.val))
+		} else if s < e.pos {
 			e.cut(s, e.pos)
 		} else if e.pos > 0 {
 			e.cut(e.pos-1, e.pos)
 		}
+		e.wiped = [2]int{e.ver, e.pos}
 	case "ctrl+z":
 		if n := len(e.undo); n > 0 {
 			s := e.undo[n-1]
