@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -466,8 +467,14 @@ func run(ctx context.Context) error {
 		OnTooLong:        func() { push(gapMsg{}) },
 	})
 	conn := &connState{}
+	var store telegram.SessionStorage = &telegram.FileSessionStorage{Path: filepath.Join(configDir(), plainFile)}
+	var sealed *sealedSession
+	if runtime.GOOS == "darwin" {
+		sealed = &sealedSession{dir: configDir(), ask: macKey}
+		store = sealed
+	}
 	opts := telegram.Options{
-		SessionStorage: &telegram.FileSessionStorage{Path: filepath.Join(configDir(), "session.json")},
+		SessionStorage: store,
 		UpdateHandler:  gaps,
 		RequestTimeout: replyWithin,
 		PingInterval:   pingEvery,
@@ -513,6 +520,9 @@ func run(ctx context.Context) error {
 		mdl.selfKey = "u" + strconv.FormatInt(self.ID, 10)
 		if mdl.jr, err = openJournal(configDir(), cfg.keepDays, time.Now); err != nil {
 			mdl.err = "không mở được nhật ký tin nhắn: " + err.Error()
+		}
+		if why := sealed.unsealed(); why != nil {
+			mdl.err = "phiên đăng nhập chưa được mã hoá (" + plainFile + "): " + why.Error()
 		}
 		go mdl.jr.savePics(ctx, client.API())
 		mdl.track = func(ctx context.Context, ts []chanTrack) {

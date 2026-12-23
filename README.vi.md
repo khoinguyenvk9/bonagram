@@ -174,7 +174,7 @@ git clone https://github.com/khoinguyenvk9/bonagram && cd bonagram
 go build -ldflags="-s -w" -o bonagram . && install -m 755 bonagram ~/.local/bin/
 ```
 
-Thông tin đăng nhập và cài đặt nằm ở `~/.config/bonagram/` (`session.json` cho toàn quyền vào tài khoản: giữ kín); ảnh đã tải được lưu tạm ở `~/.cache/bonagram/`. Gỡ cài đặt: `rm ~/.local/bin/bonagram`, thêm `rm -r ~/.config/bonagram ~/.cache/bonagram` để đăng xuất máy này ở phía app (máy vẫn hiện trong Telegram › Cài đặt › Thiết bị cho tới khi bạn kết thúc phiên ở đó).
+Thông tin đăng nhập và cài đặt nằm ở `~/.config/bonagram/` (`session.enc` trên macOS, `session.json` trên máy khác, cho toàn quyền vào tài khoản: giữ kín); ảnh đã tải được lưu tạm ở `~/.cache/bonagram/`. Gỡ cài đặt: `rm ~/.local/bin/bonagram`, thêm `rm -r ~/.config/bonagram ~/.cache/bonagram` để đăng xuất máy này ở phía app (máy vẫn hiện trong Telegram › Cài đặt › Thiết bị cho tới khi bạn kết thúc phiên ở đó). Trên macOS, `security delete-generic-password -s bonagram` xoá khoá khỏi Keychain.
 
 ## 🔑 Đăng nhập lần đầu
 
@@ -193,7 +193,8 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 | File | Nội dung |
 |---|---|
 | `env` | `api_id`, `api_hash` và các tuỳ chọn (xem [Cấu hình](#-cấu-hình)) |
-| `session.json` | Phiên đăng nhập: **quyền truy cập đầy đủ vào tài khoản**, giữ kín |
+| `session.enc` (macOS) | Phiên đăng nhập, đã mã hoá; khoá là mục `bonagram` trong Keychain của bạn |
+| `session.json` (Linux, Windows) | Phiên đăng nhập: **quyền truy cập đầy đủ vào tài khoản**, giữ kín |
 | `width` | Độ rộng danh sách chat; `8` nghĩa là đang thu gọn |
 | `drafts.json` | Chữ gõ dở của từng chat, ghi lúc thoát app |
 | `stall.log` | Chỉ ghi khi app bị treo: kẹt ở đâu trong code và máy đang bận tới mức nào |
@@ -437,7 +438,10 @@ set -g mouse on
 
 ## 🔒 Dữ liệu và bảo mật
 
-- `~/.config/bonagram/session.json` **là quyền truy cập đầy đủ vào tài khoản Telegram của bạn.** Ai có file này đọc và gửi tin được như bạn. Không chia sẻ, không đưa lên git.
+- **Phiên đăng nhập là quyền truy cập đầy đủ vào tài khoản Telegram của bạn.** Ai có nó đọc và gửi tin được như bạn. Không chia sẻ, không đưa lên git.
+  - **macOS:** phiên được mã hoá (`session.enc`, AES-256) bằng một khoá ngẫu nhiên cất trong Keychain, nên bản chép hay bản sao lưu của thư mục không mở được gì. File `session.json` có sẵn được mã hoá rồi xoá ở lần mở đầu tiên; bạn không phải đăng nhập lại. Nếu không dùng được Keychain, app báo và giữ nguyên `session.json`. Cách này không chặn được chương trình chạy bằng chính tài khoản máy của bạn: chúng cũng hỏi được Keychain.
+  - **Bản sao lưu có từ trước đó** (Time Machine…) vẫn chứa `session.json` chưa mã hoá. Muốn chúng thành vô dụng thì kết thúc phiên trong Telegram › Cài đặt › Thiết bị rồi đăng nhập lại.
+  - **Linux, Windows:** `~/.config/bonagram/session.json` không được mã hoá (quyền `600`).
 - `~/.config/bonagram/env` chứa `api_hash`; app tạo file với quyền `600`.
 - App chỉ nói chuyện với server Telegram, không gửi dữ liệu đi nơi khác.
 - Tên và nội dung nhận từ Telegram được lọc ký tự điều khiển trước khi hiển thị, nên người gửi không chèn được lệnh vào terminal của bạn.
@@ -462,7 +466,8 @@ set -g mouse on
 | Danh sách chat tự thu gọn | Cửa sổ dưới 76 cột, hoặc đã kéo thanh dọc hẳn sang trái: kéo ra lại (hoặc xoá `~/.config/bonagram/width`) |
 | Chữ đang soạn của bộ gõ hiện sai chỗ | Báo lỗi kèm tên bộ gõ và terminal |
 | Còn tiến trình `bonagram` sau khi thoát | `pkill bonagram` (tiến trình sót vẫn giữ phiên mở); báo lỗi kèm cách đã thoát |
-| Đăng xuất | Xoá `~/.config/bonagram/session.json`, hoặc chấm dứt phiên trong Telegram › Settings › Devices |
+| App báo không lấy được khoá mở phiên đăng nhập | Keychain đang khoá (hay gặp khi dùng SSH) hoặc mục `bonagram` không còn. Chạy `security unlock-keychain` rồi mở lại app; mất khoá thì xoá `~/.config/bonagram/session.enc` và đăng nhập lại |
+| Đăng xuất | Xoá `~/.config/bonagram/session.enc` (macOS) hoặc `session.json`, hoặc chấm dứt phiên trong Telegram › Settings › Devices |
 | Làm lại từ đầu | Xoá cả thư mục `~/.config/bonagram/` |
 
 ## 🚧 Giới hạn

@@ -40,6 +40,7 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - Several messages at once: `Space` (or *Chọn* in the message menu) marks messages, then `F` forwards, `C` copies and `D` deletes all of them.
 - `Ctrl+U` twice in a row clears the whole message box, also a text of several lines (`Ctrl+Z` brings it back).
 - When the app hangs for 2 seconds or more, it writes where it is stuck and how busy the machine is to `~/.config/bonagram/stall.log`, so the reason is not lost when it has to be quit.
+- macOS: the session file is encrypted with a key kept in the Keychain (`session.enc` replaces `session.json` at the first start; you stay signed in). A copy or backup of the config folder no longer opens the account. Older versions cannot read it: going back to one means signing in again.
 
 ## v0.6.0
 

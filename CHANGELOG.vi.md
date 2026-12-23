@@ -40,6 +40,7 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Thao tác trên nhiều tin cùng lúc: `Space` (hoặc *Chọn* trong menu tin nhắn) để đánh dấu, rồi `F` chuyển tiếp, `C` chép, `D` xoá tất cả.
 - Bấm `Ctrl+U` hai lần liền là xoá hết ô soạn tin, kể cả tin nhiều dòng (`Ctrl+Z` để lấy lại).
 - Khi app bị treo từ 2 giây trở lên, nó ghi chỗ đang kẹt và tải của máy vào `~/.config/bonagram/stall.log`, để không mất dấu nguyên nhân khi phải thoát app.
+- macOS: file phiên đăng nhập được mã hoá bằng khoá cất trong Keychain (`session.enc` thay cho `session.json` ở lần mở đầu tiên; không phải đăng nhập lại). Bản chép hay bản sao lưu của thư mục cấu hình không còn mở được tài khoản. Bản cũ không đọc được file này: quay về bản cũ thì phải đăng nhập lại.
 
 ## v0.6.0
 
