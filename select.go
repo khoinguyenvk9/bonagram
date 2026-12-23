@@ -132,6 +132,9 @@ func (m *model) endSel(e tea.MouseMsg) tea.Cmd {
 			if id, ok := strings.CutPrefix(l.url, senderURL); ok {
 				return m.clickSender(id)
 			}
+			if addr, ok := strings.CutPrefix(l.url, botURL); ok {
+				return m.pressBot(addr)
+			}
 			return openLinkCmd(l.url)
 		}
 		if r == m.txt.r0 && c == m.txt.c0 {

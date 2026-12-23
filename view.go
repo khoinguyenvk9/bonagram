@@ -23,6 +23,7 @@ const (
 	cMuted   = "#8d939a"
 	cAccent  = "#e5a55d"
 	cErr     = "#e58a8a"
+	cGood    = "#9fc5a8" // a bot's "success" button
 	cBoost   = "#1d2125" // fields, menus, chips, cards
 	cSel     = "#20252a" // the selected chat or message
 	cWarm    = "#2a241c" // amber-tinted: highlighted menu row, your reactions, @bạn
@@ -217,7 +218,7 @@ func (m *model) render() {
 		if head {
 			runStart = i
 		}
-		if head || len(prev.reacts) > 0 { // a follow-up keeps clear of the reactions above it
+		if head || len(prev.reacts) > 0 || hasInline(prev) { // a follow-up keeps clear of the reactions or buttons above it
 			out, outSel = append(out, ""), append(outSel, cols{})
 		}
 		m.lineAt = append(m.lineAt, len(out))
@@ -277,6 +278,13 @@ func (m *model) render() {
 		if len(l.reacts) > 0 {
 			block = append(block, reactionLine(l.reacts, bw))
 		}
+		btnAt, btns := len(block), []linkSpan(nil) // a bot's buttons under its message (bot.go)
+		if hasInline(&l) {
+			rows, _ := botRows(l.msg)
+			var drawn []string
+			drawn, btns = drawBotRows(rows, bw, botURL+strconv.Itoa(l.id)+":", m.hover)
+			block = append(block, drawn...)
+		}
 		switch {
 		case lastOwn: // the time and ✓✓ under the last of a run
 			block = append(block, when+m.ticks(ls, runStart)+tag)
@@ -318,6 +326,15 @@ func (m *model) render() {
 				}
 				mark.x0, mark.x1 = mark.x0+codePad, toRowEnd // not measured here: that cost a third more per render (BenchmarkRender500)
 			}
+			for _, s := range btns {
+				if s.row == bi-btnAt {
+					shift := gutter
+					if l.out { // drawn flush right, below
+						shift += max(cw-ansi.StringWidth(b), 0)
+					}
+					names = append(names, linkSpan{len(out), shift + s.x0, shift + s.x1, s.url})
+				}
+			}
 			switch {
 			case inBubble:
 				b = strings.Repeat(" ", max(cw-bubble, 0)) + paint(" "+b, bubble, cFg, cOwn)
@@ -329,6 +346,17 @@ func (m *model) render() {
 				row = paint(row, m.vp.Width, cFg, cSel)
 			}
 			out, outSel = append(out, row), append(outSel, mark)
+		}
+	}
+	if kb := keyboardOf(ls, byID, c.key[0] == 'u', m.kbUsed[m.mk()]); kb != nil && !m.detached[m.mk()] { // the keyboard a bot offers: under the last message
+		rows, _ := botRows(kb.msg)
+		drawn, spans := drawBotRows(rows, bw, botURL+strconv.Itoa(kb.id)+":", m.hover)
+		out, outSel = append(out, ""), append(outSel, cols{})
+		for _, s := range spans {
+			names = append(names, linkSpan{len(out) + s.row, gutter + s.x0, gutter + s.x1, s.url})
+		}
+		for _, d := range drawn {
+			out, outSel = append(out, "  "+d), append(outSel, cols{})
 		}
 	}
 	m.nLines = len(out)
@@ -525,8 +553,8 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 func (m model) toastBox(maxW int) []string {
 	text, col := m.toast, cAccent
 	switch {
-	case m.hover != "": // where the link under the mouse goes: links behind words do not say it
-		text, col = "↗ "+m.hover, cLink
+	case m.hoverText() != "": // where the link under the mouse goes: links behind words do not say it
+		text, col = "↗ "+m.hoverText(), cLink
 	case text != "":
 	case m.err != "":
 		text, col = m.err, cErr

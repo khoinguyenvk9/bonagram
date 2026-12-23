@@ -25,6 +25,7 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - Notices: an error no longer hides what comes after it, a long one continues on a second row, and Telegram's wait and time-out errors are said in Vietnamese.
 - Opening a chat, searching and loading older messages give up after 30 seconds without an answer instead of waiting for ever; an empty chat says whether it is loading, failed or really empty.
 - Fixed: the photo of an old message could not be opened once its file reference had expired.
+- Bots: the buttons under a bot's message can be clicked (the bot's answer shows as a notice or an alert box, link buttons open their address, copy buttons copy), the keyboard a bot offers is drawn under the last message and sends the button's text, and typing `/` suggests the bots' commands. Buttons that need the Telegram app (mini apps, games, payments) only say so.
 
 ## v0.6.0
 

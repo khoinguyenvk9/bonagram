@@ -233,7 +233,12 @@ type model struct {
 	mq        string
 	mseq      int
 	mactive   bool
-	ec        []emoji // emoji suggestions for the ":word" being typed
+	ec        []emoji  // emoji suggestions for the ":word" being typed
+	cc        []botCmd // a bot's commands suggested for the "/word" being typed (bot.go)
+	csel      int
+	cmds      map[string][]botCmd // the commands of the bots of a chat, asked for once per chat
+	pressing  bool                // a bot button was pressed and its answer is not in yet
+	kbUsed    map[string]int      // per view: the message whose single-use keyboard was used
 	esel      int
 	estart    int             // rune index of the ":"
 	pend      []member        // picked mentions without a username: sent as entities
@@ -727,6 +732,8 @@ func (m *model) barText() string {
 		return mentionBar(m.mc, m.msel)
 	case len(m.ec) > 0:
 		return emojiBar(m.ec, m.esel)
+	case len(m.cc) > 0:
+		return cmdBar(m.cc, m.csel)
 	case m.edit != nil:
 		return "✎ Sửa tin: " + m.edit.text + "   (Enter lưu · Esc huỷ)"
 	case m.attach != nil:
@@ -769,7 +776,7 @@ func (m *model) leave() {
 		}
 	}
 	m.reply, m.edit, m.react, m.delID, m.prompt, m.browse, m.attach = nil, nil, nil, 0, "", false, nil
-	m.mactive, m.mc, m.pend, m.ms, m.ec = false, nil, nil, nil, nil
+	m.mactive, m.mc, m.pend, m.ms, m.ec, m.cc = false, nil, nil, nil, nil, nil
 	if mk := m.mk(); mk != "" {
 		delete(m.newFrom, mk)
 		delete(m.newN, mk)
@@ -1110,6 +1117,10 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		return m.onReadIn(msg)
 	case mentionMsg:
 		return m.onMention(msg)
+	case cmdsMsg:
+		return m.onCmds(msg)
+	case pressedMsg:
+		return m.onPressed(msg)
 	case clipMsg:
 		if msg.err != nil {
 			return m.toastCmd(msg.err.Error())
@@ -1526,6 +1537,9 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	if len(m.ec) > 0 && m.emojiKey(s) {
 		return nil
 	}
+	if len(m.cc) > 0 && m.cmdKey(s) {
+		return nil
+	}
 	switch s {
 	case "ctrl+b":
 		return m.startBrowse(len(m.lines()) - 1)
@@ -1574,7 +1588,7 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 			typed = m.typedCmd(m.curChat())
 		}
 	}
-	return tea.Batch(c, m.mentionCheck(), typed)
+	return tea.Batch(c, m.mentionCheck(), m.cmdCheck(), typed)
 }
 
 // scroll moves the message view. Scrolling up within a screen of the top already loads older messages,
@@ -1619,15 +1633,24 @@ func (m *model) send() tea.Cmd {
 	}
 	m.in.SetValue("")
 	m.err, m.note = "", ""
-	rt, tp := 0, 1
+	rt := 0
 	if m.reply != nil {
 		rt = m.reply.id
 	}
+	plain, fmts := parseMarkdown(text) // **bold** and the like become entities
+	m.reply, m.mactive, m.mc = nil, false, nil
+	pend := m.pend // mentionEnts uses them up; a send that fails gives them back with the text (unsent)
+	return m.post(c, plain, fmts, m.mentionEnts(plain), pend, rt)
+}
+
+// post shows plain as sent in the open chat and sends it: fmts are drawn at once and sent, more (mentions) is
+// only sent. A button of a bot's keyboard posts its text as it is, without going through the message box.
+func (m *model) post(c *chat, plain string, fmts, more []tg.MessageEntityClass, pend []member, rt int) tea.Cmd {
+	tp := 1
 	if c.forum && c.topic > 0 {
 		tp = c.topic
 	}
 	mk, now := m.mk(), time.Now()
-	plain, fmts := parseMarkdown(text) // **bold** and the like become entities
 	local := line{from: "Bạn", text: plain, out: true, at: now, replyTo: rt, topic: tp}
 	if len(fmts) > 0 { // drawn at once as it will look; the server's copy replaces it
 		local.msg, local.segs = &tg.Message{Message: plain, Entities: fmts, Out: true}, segments(plain, fmts)
@@ -1637,13 +1660,10 @@ func (m *model) send() tea.Cmd {
 	c.lastID, c.lastOut = 0, true
 	cp := *c
 	m.bump(cp.key)
-	m.reply = nil
 	m.layout()
 	m.render()
 	m.vp.GotoBottom()
-	m.mactive, m.mc = false, nil
-	pend := m.pend // mentionEnts uses them up; a send that fails gives them back with the text (unsent)
-	return m.sendCmd(cp, mk, plain, rt, append(fmts, m.mentionEnts(plain)...), pend)
+	return m.sendCmd(cp, mk, plain, rt, append(fmts[:len(fmts):len(fmts)], more...), pend)
 }
 
 // idle says that Esc has nothing left to cancel in the open chat: no popup, search, selection, reply, edit,
@@ -2150,8 +2170,8 @@ func (m *model) clickMessage(x, y int) tea.Cmd {
 		return nil
 	}
 	row := m.vp.YOffset + y - m.msgY()
-	if l := m.linkAt(row, x-m.side-1); l != nil && strings.HasPrefix(l.url, senderURL) {
-		return nil // a name: letting go of the button opens the chat with them (endSel)
+	if l := m.linkAt(row, x-m.side-1); l != nil && (strings.HasPrefix(l.url, senderURL) || strings.HasPrefix(l.url, botURL)) {
+		return nil // a name or a bot's button: letting go of the mouse button acts on it (endSel)
 	}
 	for _, h := range m.hits { // a copy button wins over selecting the message
 		if h.row == row && x-m.side-1 >= h.x0 && x-m.side-1 < h.x1 {

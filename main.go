@@ -193,6 +193,9 @@ var readGroups = map[string]bool{"messages": true, "channels": true, "contacts":
 // readVerbs start the names of the methods that only read.
 var readVerbs = []string{"get", "search"}
 
+// notReads are named like reads but do something: asked twice, the bot would get the button press twice.
+var notReads = map[string]bool{"messages.getBotCallbackAnswer": true}
+
 // replyWithin gives requests that only read a deadline on the main connection: when it passes gotd reconnects,
 // sends the request once more and then fails it. Without one a lost answer waited for ever: the opened chat
 // stayed empty, a search kept spinning, older messages could not be loaded again (m.loading). Everything else
@@ -204,6 +207,9 @@ func replyWithin(in bin.Encoder) time.Duration {
 		return 0
 	}
 	group, method, _ := strings.Cut(n.TypeName(), ".")
+	if notReads[n.TypeName()] {
+		return 0
+	}
 	for _, verb := range readVerbs {
 		if readGroups[group] && strings.HasPrefix(method, verb) {
 			return replyWait

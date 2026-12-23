@@ -235,6 +235,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 - **Gửi:** gõ rồi `⏎`. **Xuống dòng:** `⌥⏎` (Alt+Enter) hoặc `Ctrl+J`. Ô soạn cao dần tới 6 dòng rồi cuộn; dán văn bản nhiều dòng giữ nguyên các dòng. Phần lớn terminal gửi `Shift+Enter` giống `Enter`; nếu cài terminal gửi `Shift+Enter` thành `Alt+Enter` (iTerm2, Ghostty, Kitty đều được) thì `Shift+Enter` cũng xuống dòng.
 - **Thông báo và lỗi:** ô bên phải dòng tiêu đề hiện thông báo trong vài giây, tiến độ, và lỗi. Lỗi nằm lại tới khi bấm `Esc` hoặc tới thao tác kế tiếp của bạn, nhưng thông báo mới hơn vẫn hiện đè lên; nội dung dài thì xuống tiếp dòng bên dưới. Lỗi từ Telegram được nói bằng tiếng Việt khi app biết (*Telegram bắt chờ 30 giây*, *Telegram không trả lời*).
 - **Tin không gửi được** quay lại ô soạn đúng như bạn đã gõ, bấm `⏎` để gửi lại; nếu bạn đang soạn tin khác thì nó nằm lại trong chat với nhãn *chưa gửi được*.
+- **Bot:** các nút dưới tin của bot được vẽ ngay dưới tin và bấm được bằng chuột (hoặc chuột phải › *Nút của bot* nếu không dùng chuột): nút hỏi bot thì câu trả lời hiện thành thông báo, hoặc trong một hộp đóng bằng `Esc` khi bot gửi cảnh báo; nút link mở địa chỉ, địa chỉ hiện trên dòng tiêu đề khi rê chuột lên nút; nút chép thì chép nội dung. Bấm lần hai bị bỏ qua cho tới khi bot trả lời. Bàn phím bot đưa ra thay cho việc gõ được vẽ dưới tin cuối: bấm nút nào là gửi chữ của nút đó. Gõ `/` trong chat với bot, hoặc trong nhóm, sẽ gợi ý lệnh của bot (`↑` `↓` chọn, `Tab`/`⏎` chèn lệnh, `⏎` trên lệnh đã gõ đủ thì gửi luôn). Nút cần ứng dụng Telegram (mini app, game, thanh toán, chia sẻ số điện thoại hay vị trí) chỉ báo là chưa làm được.
 - **Trả lời:** `Ctrl+R` (tin mới nhất), hoặc chọn tin rồi `⏎`, hoặc chuột phải › Trả lời. `Esc` để huỷ.
 - **Emoji:** gõ `:` đầu một từ và ít nhất 2 chữ (`:haha`, `:camon`, `:tim`, `:like`, `:pho`): `←` `→` chọn, `Tab` hoặc `⏎` chèn. Tên có tiếng Anh và tiếng Việt không dấu.
 - **Nhắc tên:** trong nhóm, gõ `@` ở đầu một từ để hiện danh sách thành viên; `↑` `↓` chọn, `Tab` hoặc `⏎` chèn. Người không có username vẫn nhận được thông báo. Vài nhóm lớn ẩn danh sách thành viên; khi đó app báo không đọc được.
@@ -342,6 +343,7 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Di chuyển trong ô soạn |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Hoàn tác / xoá một từ / xoá tới đầu dòng |
 | `:tên` / `@tên` | Gợi ý emoji / nhắc tên |
+| `/` | Lệnh của bot (trong chat với bot hoặc trong nhóm) |
 | `Esc` | Huỷ trả lời, huỷ sửa, bỏ tệp đã chọn; cất dòng lỗi. Khi không còn gì để huỷ, `Esc` đóng chat đang mở: khung bên phải quay về màn hình "chọn một chat", tin nhắn khuất khỏi màn hình (bản nháp được giữ) |
 
 **Chuột**
@@ -456,7 +458,7 @@ set -g mouse on
 
 ## 🚧 Giới hạn
 
-**Chưa hỗ trợ:** gửi tin thoại, sticker, GIF; phát tin thoại trong app; chat bí mật (secret chat), cuộc gọi, story; xem chat lưu trữ; proxy; nhiều tài khoản cùng lúc (đổi tài khoản: xoá `session.json`).
+**Chưa hỗ trợ:** gửi tin thoại, sticker, GIF; phát tin thoại trong app; chat bí mật (secret chat), cuộc gọi, story; mini app, game, thanh toán và chế độ inline (`@bot chữ`) của bot; xem chat lưu trữ; proxy; nhiều tài khoản cùng lúc (đổi tài khoản: xoá `session.json`).
 
 **Thay đổi làm trên máy khác** được cập nhật trực tiếp với tin mới, tin bị sửa, reaction và trạng thái đã đọc. Riêng các thay đổi sau chỉ hiện khi mở lại chat hoặc app: ghim/bỏ ghim tin hay chat, tắt thông báo, chat lưu trữ có tin mới. Tin bị người khác xoá **cố ý** vẫn được giữ, có nhãn *đã xoá*, kể cả sau khi mở lại app nhờ [nhật ký tin nhắn](#nhật-ký-tin-nhắn).
 
