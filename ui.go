@@ -1142,12 +1142,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		if m.note = ""; m.cur == "" { // as viewMsg
 			break
 		}
-		return tea.ExecProcess(exec.Command(mpvPath(), mpvArgs(msg.path)...), func(err error) tea.Msg {
-			if err != nil {
-				return doneMsg{"phát video lỗi: " + err.Error(), true, nil}
-			}
-			return doneMsg{"", false, nil}
-		})
+		watchingVideo.Store(true)
+		return tea.ExecProcess(exec.Command(mpvPath(), mpvArgs(msg.path)...), videoOver)
 	case xferTick:
 		return m.onXferTick(msg.p)
 	case typingMsg:

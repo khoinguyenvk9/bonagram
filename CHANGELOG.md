@@ -38,6 +38,8 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - Muting, pinned chats and the Archive follow what you change on your other devices.
 - `Ctrl+K` also searches the messages of every chat: they are listed under the chats and people found, and choosing one opens its chat at that message, without marking anything unread there as read.
 - Several messages at once: `Space` (or *Chọn* in the message menu) marks messages, then `F` forwards, `C` copies and `D` deletes all of them.
+- `Ctrl+U` twice in a row clears the whole message box, also a text of several lines (`Ctrl+Z` brings it back).
+- When the app hangs for 2 seconds or more, it writes where it is stuck and how busy the machine is to `~/.config/bonagram/stall.log`, so the reason is not lost when it has to be quit.
 
 ## v0.6.0
 

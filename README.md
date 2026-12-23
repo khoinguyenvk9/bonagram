@@ -198,6 +198,7 @@ Settings and the session live in `~/.config/bonagram/`:
 | `session.json` | The session: **full access to your account**, keep it private |
 | `width` | Width of the chat list; `8` means folded |
 | `drafts.json` | Unsent text per chat, written when the app quits |
+| `stall.log` | Written only when the app hangs: where in the code it was stuck and how busy the machine was |
 | `help-seen` | Marks that the guide was shown once (delete it to see it again) |
 
 ## 💬 Using bonagram
@@ -256,7 +257,7 @@ Settings and the session live in `~/.config/bonagram/`:
   | `[words](https://address)` | link behind the words |
 
   A single `*` or `_` is not a mark, so `snake_case` and `2*3` are safe; put `\` before a mark to type it literally. Editing a message (`E`) turns its formatting back into marks, so nothing is lost.
-- **Editing keys:** `Ctrl+Z` undo, `Ctrl+W` delete a word, `Ctrl+U` delete to the start of the line, `Home` `End` (or `Ctrl+A` `Ctrl+E`) line start / end, `⌥←` `⌥→` by word, click to place the cursor.
+- **Editing keys:** `Ctrl+Z` undo, `Ctrl+W` delete a word, `Ctrl+U` delete to the start of the line (twice in a row: clear the whole box), `Home` `End` (or `Ctrl+A` `Ctrl+E`) line start / end, `⌥←` `⌥→` by word, click to place the cursor.
 - **Send photos and files** (one or several, with a caption):
   1. Pick them: click the **paperclip** (or the word `Tệp`) at the end of the message box, or press `Ctrl+O`, for the system file dialog; or type `/file ~/Downloads/report.pdf ~/Pictures/a.png`; or **drag files** (from Finder, or the screenshot thumbnail) onto the terminal: they are attached instead of typed; or press **`Ctrl+V`** to attach the picture on the clipboard (a screenshot taken with `⌃⇧⌘4`). Text you typed before stays as the caption.
   2. The files are listed above the box. Type a caption if you like (formatting like `**bold**` works), `⏎` sends, `Esc` drops them.
@@ -349,7 +350,7 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 | `Ctrl+V` | Attach the picture on the clipboard |
 | `Ctrl+X` | Stop the file send or download in progress, or the voice message being played |
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Move in the message box |
-| `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Undo / delete a word / delete to the line start |
+| `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Undo / delete a word / delete to the line start (twice in a row: clear the box) |
 | `:name` / `@name` | Emoji / mention suggestions: `↑` `↓` choose, `Tab`/`⏎` or a click insert, `Esc` closes |
 | `/` | A bot's commands (in its chat or in a group) |
 | `Esc` | Cancel a reply, an edit, the picked files; put an error away. With nothing left to cancel, `Esc` closes the open chat: the pane asks to choose a chat again, so its messages are off the screen (the draft is kept) |
@@ -452,6 +453,7 @@ set -g mouse on
 | `API_ID_INVALID` | Wrong `api_id`/`api_hash`: fix them in `~/.config/bonagram/env` or delete the file to enter them again |
 | Stuck connecting | Check the network and VPN. No proxy support yet |
 | *● Mất kết nối, đang nối lại…* in the bottom row | The connection to Telegram is gone and the app keeps trying. Messages you send meanwhile show `◷` until they are through; what you missed is fetched when it is back |
+| The app hangs | Quit it as you can, then look at the end of `~/.config/bonagram/stall.log`: when the app does not answer for 2 seconds it writes where it is stuck and the load of the machine there (no messages or names; at most about 2 MB). Attach it to a bug report. No entry for that time means the app itself kept answering: look at the terminal or the machine |
 | Phone number rejected | A number starting with `0` becomes `+84…`; other countries need the full `+<country code>…` |
 | Archived chats missing | On purpose: archived chats are hidden until a new message arrives; `Ctrl+K` finds them by name |
 | Images missing or garbled | Set `BONAGRAM_IMAGES=blocks`. In tmux images are always colour blocks |
