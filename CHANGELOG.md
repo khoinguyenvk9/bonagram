@@ -15,6 +15,16 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - The address of a link behind words is no longer written after them; it shows in the title bar while the mouse is over the link.
 - Media labels are in Vietnamese (`[ảnh]`, `[tệp]`, `[vị trí]`…), ❤ is drawn as an emoji, and the key hints under the message box no longer cut a word in half.
 - Chat folders switch with `Ctrl+Shift+↓` / `Ctrl+Shift+↑` (as in Telegram Desktop); `Ctrl+L` now redraws the screen.
+- Fixed: a picture that would not download left *Đang tải ảnh…* in the title bar for good. A download that gets no data for 60 seconds now stops and says why.
+- *Lưu ảnh* in the message menu, and `S` while viewing a picture, save it into the downloads folder. `BONAGRAM_DOWNLOADS` sets one folder for everything the app saves (created if missing).
+- The picture viewer zooms: `+` / `-` up to ×8, the arrows move over the picture, `0` fits it again.
+- `Esc` with nothing left to cancel closes the open chat, as in Telegram: its messages are off the screen and the draft is kept.
+- Dragging the mouse marks message text only (no names, times, read marks, day lines, quotes, file cards or code-block titles), and code is copied as written.
+- A click in the messages and on the *Tệp* / *Gửi* buttons acts when the button is let go, so starting a drag no longer selects a message or opens its photo.
+- A message that could not be sent comes back into the message box (with its reply and mentions); when you are already writing something else it stays in the list, marked *chưa gửi được*.
+- Notices: an error no longer hides what comes after it, a long one continues on a second row, and Telegram's wait and time-out errors are said in Vietnamese.
+- Opening a chat, searching and loading older messages give up after 30 seconds without an answer instead of waiting for ever; an empty chat says whether it is loading, failed or really empty.
+- Fixed: the photo of an old message could not be opened once its file reference had expired.
 
 ## v0.6.0
 
