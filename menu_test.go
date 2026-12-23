@@ -404,7 +404,7 @@ func TestSendButtonAndDayLabels(t *testing.T) {
 	a.set(m)
 	x0 := m.side + 1 + 3 + max(m.vp.Width-6, 4) - m.btnW()
 	clip, _ := m.buttonWidths()
-	a.run(a.send(tea.MouseMsg{X: x0 + m.buttonLead() + clip + 2, Y: m.h - 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}))
+	a.run(clickAt(a.send, x0+m.buttonLead()+clip+2, m.h-3))
 	if req, ok := a.rec.last(t).(*tg.MessagesSendMessageRequest); !ok || req.Message != "gửi bằng nút" {
 		t.Fatalf("a click on the send button sends: %+v", a.rec.last(t))
 	}
@@ -440,14 +440,14 @@ func TestButtonsWithIconsSitAgainstTheBorder(t *testing.T) {
 	}
 	frameOK(t, *a.m())
 	x0 := m.side + 1 + 3 + max(m.vp.Width-6, 4) - m.btnW()
-	if cmd := a.send(tea.MouseMsg{X: x0 + m.buttonLead(), Y: m.h - 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}); cmd == nil || !a.m().picking {
+	if cmd := clickAt(a.send, x0+m.buttonLead(), m.h-3); cmd == nil || !a.m().picking {
 		t.Fatal("the paperclip opens the picker")
 	}
 	m = a.m()
 	m.picking = false
 	a.set(m)
 	clip, _ := m.buttonWidths()
-	a.run(a.send(tea.MouseMsg{X: x0 + m.buttonLead() + clip + 2, Y: m.h - 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}))
+	a.run(clickAt(a.send, x0+m.buttonLead()+clip+2, m.h-3))
 	if req, ok := a.rec.last(t).(*tg.MessagesSendMessageRequest); !ok || req.Message != "có icon" {
 		t.Fatalf("the send icon sends: %+v", a.rec.last(t))
 	}

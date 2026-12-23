@@ -83,7 +83,7 @@ func (p *xfer) text() string {
 func (m *model) startXfer(ctx context.Context, p *xfer) context.Context {
 	ctx, p.stop = context.WithCancel(ctx)
 	m.xfers = append(m.xfers, p)
-	m.note, m.toast = p.text(), ""
+	m.note, m.toast, m.err = p.text(), "", "" // a new attempt: the error of the last one is over
 	return ctx
 }
 

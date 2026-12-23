@@ -702,7 +702,7 @@ func TestCodeBlockCopyButton(t *testing.T) {
 	for i, want := range []string{code1, code2, code2} {
 		h := m.hits[i]
 		x, y := m.side+1+h.x0+2, m.msgY()+h.row-m.vp.YOffset
-		cmd := send(tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+		cmd := clickAt(send, x, y)
 		if cmd == nil {
 			t.Fatalf("button %d: click did nothing", i)
 		}
@@ -714,7 +714,7 @@ func TestCodeBlockCopyButton(t *testing.T) {
 	// a click next to the button is an ordinary message click, not a copy
 	h := m.hits[0]
 	before := len(copied)
-	if cmd := send(tea.MouseMsg{X: m.side + 1 + 3, Y: m.msgY() + h.row - m.vp.YOffset, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}); cmd != nil {
+	if cmd := clickAt(send, m.side+1+3, m.msgY()+h.row-m.vp.YOffset); cmd != nil {
 		cmd()
 	}
 	if len(copied) != before {

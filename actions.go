@@ -10,9 +10,11 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -38,8 +40,15 @@ func emo(e string) string {
 // errText is an error as the user should read it: Telegram's own code (REACTION_INVALID, MESSAGE_ID_INVALID...)
 // without the library's wrapping.
 func errText(err error) string {
+	if d, ok := tgerr.AsFloodWait(err); ok {
+		return "Telegram bắt chờ " + strconv.Itoa(int(d.Seconds())) + " giây"
+	}
 	if e, ok := tgerr.As(err); ok {
 		return e.Message
+	}
+	var ne net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+		return "Telegram không trả lời (hết thời gian chờ)"
 	}
 	return err.Error()
 }

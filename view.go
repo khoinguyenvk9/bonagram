@@ -144,8 +144,9 @@ func fit(s string, w int) string {
 
 // render rebuilds the message view and remembers where each message starts.
 func (m *model) render() {
-	if m.cur == "" {
+	if m.cur == "" { // nothing of the chat that was open may stay: the mouse code reads the rows, links and marking
 		m.lineAt, m.hits, m.nLines, m.quoteAt = m.lineAt[:0], m.hits[:0], 0, m.quoteAt[:0]
+		m.links, m.rows, m.rowSel, m.hover, m.txt = m.links[:0], nil, nil, "", selection{}
 		m.setContent(strings.Split(strings.Repeat("\n", max(m.vp.Height/2-1, 0))+lipgloss.PlaceHorizontal(m.vp.Width, lipgloss.Center,
 			ink(cMuted, "Chọn một chat ở bên trái · Ctrl+K để tìm · Ctrl+N / Ctrl+P để đổi chat · F1 hướng dẫn")), "\n"))
 		return
@@ -156,14 +157,15 @@ func (m *model) render() {
 	}
 	ls := m.lines()
 	m.newRow = -1
-	if len(ls) == 0 { // nothing to show yet: say why, a blank view looked like a hang on a slow network
-		say := "Chưa có tin nhắn"
-		if _, loaded := m.msgs[m.mk()]; !loaded {
-			say = "Đang tải tin nhắn…"
+	if len(ls) == 0 { // an empty view says why it is empty: a blank one looked like a hang on a slow network
+		text := "Chưa có tin nhắn"
+		if _, loaded := m.msgs[m.mk()]; m.opening == m.cur {
+			text = "Đang tải tin nhắn…"
+		} else if !loaded {
+			text = "Không tải được tin nhắn · chọn lại chat này để thử lại"
 		}
-		m.lineAt, m.hits, m.nLines, m.quoteAt = m.lineAt[:0], m.hits[:0], 0, m.quoteAt[:0]
-		m.rows, m.rowOut, m.links = nil, nil, m.links[:0]
-		m.setContent(strings.Split(strings.Repeat("\n", max(m.vp.Height/2-1, 0))+lipgloss.PlaceHorizontal(m.vp.Width, lipgloss.Center, ink(cMuted, say)), "\n"))
+		m.lineAt, m.hits, m.nLines, m.quoteAt, m.links, m.rows, m.rowSel = m.lineAt[:0], m.hits[:0], 0, m.quoteAt[:0], m.links[:0], nil, nil
+		m.setContent(strings.Split(strings.Repeat("\n", max(m.vp.Height/2-1, 0))+lipgloss.PlaceHorizontal(m.vp.Width, lipgloss.Center, ink(cMuted, text)), "\n"))
 		return
 	}
 	newFrom := m.newFrom[m.mk()]
@@ -176,7 +178,7 @@ func (m *model) render() {
 	cw := max(m.vp.Width-4, 10) // 2 columns of gutter on each side
 	bw := min(cw, max(cw*7/10, 24))
 	var out []string
-	var outRow []bool
+	var outSel []cols
 	cache := make(map[*tg.Message]bodyCache, len(ls)) // what this render drew, for the next one
 	defer func() { m.bodies = cache }()
 	m.lineAt = m.lineAt[:0]
@@ -191,13 +193,12 @@ func (m *model) render() {
 			prev = &ls[i-1]
 		}
 		if prev == nil || !sameDay(prev.at, l.at) { // "──── Hôm nay ────" when the day changes
-			out, outRow = append(out, ""), append(outRow, false)
-			out, outRow = append(out, daySeparator(l.at, now, m.vp.Width)), append(outRow, false)
+			out, outSel = append(out, "", daySeparator(l.at, now, m.vp.Width)), append(outSel, cols{}, cols{})
 			prev = nil
 		}
 		if l.id != 0 && l.id == newFrom {
 			m.newRow = len(out)
-			out, outRow = append(out, "", newSeparator(m.vp.Width)), append(outRow, false, false)
+			out, outSel = append(out, "", newSeparator(m.vp.Width)), append(outSel, cols{}, cols{})
 			prev = nil
 		}
 		var quote string
@@ -217,7 +218,7 @@ func (m *model) render() {
 			runStart = i
 		}
 		if head || len(prev.reacts) > 0 { // a follow-up keeps clear of the reactions above it
-			out, outRow = append(out, ""), append(outRow, false)
+			out, outSel = append(out, ""), append(outSel, cols{})
 		}
 		m.lineAt = append(m.lineAt, len(out))
 
@@ -249,17 +250,20 @@ func (m *model) render() {
 		}
 		var body []string
 		var hs []hitSpec
+		var cards int
 		if l.gone { // what a deleted message said, dimmed: no formatting, links or cards
 			d := l
 			d.msg, d.segs, d.text = nil, nil, ink(cMuted, l.text)
-			body, hs = m.body(d, bw, cw)
+			body, hs, cards = m.body(d, bw, cw)
 		} else {
-			body, hs = m.cachedBody(l, bw, cw, cache)
+			body, hs, cards = m.cachedBody(l, bw, cw, cache)
 		}
 		for _, h := range hs {
-			pend = append(pend, hitSpec{len(block) + h.idx, h.w, h.text})
+			pend = append(pend, hitSpec{len(block) + h.idx, h.w, h.text, h.rows})
 		}
+		bodyAt := len(block) // the rows from here to bodyEnd are what the message says: a drag marks only those
 		block = append(block, body...)
+		bodyEnd := len(block) - cards
 		if t := m.thumbs[l.id]; l.id != 0 && t != nil {
 			block = append(block, t.rows...)
 		}
@@ -288,8 +292,13 @@ func (m *model) render() {
 		}
 		for bi, b := range block {
 			inBubble := l.out && bi < bubbleRows && bubble > 0
+			codeHead, codePad := false, 0 // the title row of a code block (language, copy button) is not the message; its code rows start after one cell of padding
 			for _, h := range pend {
+				if bi > h.idx && bi < h.idx+h.rows {
+					codePad = 1
+				}
 				if h.idx == bi {
+					codeHead = true
 					start := 2
 					if l.out {
 						start += cw - bubble + 1
@@ -301,6 +310,14 @@ func (m *model) render() {
 			if bi == quoteIdx {
 				m.quoteAt = append(m.quoteAt, quoteHit{len(out), l.replyTo})
 			}
+			var mark cols
+			if bi >= bodyAt && bi < bodyEnd && !codeHead {
+				mark.x0 = gutter
+				if inBubble {
+					mark.x0 += max(cw-bubble, 0) + 1
+				}
+				mark.x0, mark.x1 = mark.x0+codePad, toRowEnd // not measured here: that cost a third more per render (BenchmarkRender500)
+			}
 			switch {
 			case inBubble:
 				b = strings.Repeat(" ", max(cw-bubble, 0)) + paint(" "+b, bubble, cFg, cOwn)
@@ -311,11 +328,11 @@ func (m *model) render() {
 			if sel {
 				row = paint(row, m.vp.Width, cFg, cSel)
 			}
-			out, outRow = append(out, row), append(outRow, l.out)
+			out, outSel = append(out, row), append(outSel, mark)
 		}
 	}
 	m.nLines = len(out)
-	m.rows, m.rowOut = out, outRow
+	m.rows, m.rowSel = out, outSel
 	m.links = m.links[:0]
 	for r, row := range out {
 		m.links = append(m.links, linkSpans(r, row)...)
@@ -331,6 +348,8 @@ func (m *model) render() {
 // changeMark labels a message that was deleted or edited (Telegram hides the label of some bot edits: EditHide).
 func changeMark(l line) string {
 	switch {
+	case l.failed:
+		return "  " + ink(cErr, "chưa gửi được")
 	case l.gone:
 		return "  " + ink(cErr, "đã xoá")
 	case l.msg != nil && l.msg.EditDate != 0 && !l.msg.EditHide:
@@ -499,21 +518,37 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 	return []string{paint(r1, w, cFg, bg), paint(r2, w, cFg, bg), paint("", w, cFg, cPanel)}
 }
 
-// toastBox is the small box at the right of the title bar: a notice, an error or a note.
-func (m model) toastBox(maxW int) string {
+// toastBox is the small box at the right of the title bar: a notice while it lasts (the newest thing: an error
+// before it must not hide it), else the error that stays until Esc or the next action, else a note. A text too
+// long for maxW goes on in a second row (drawn under the title row), so the end of an error, which says why,
+// can be read.
+func (m model) toastBox(maxW int) []string {
 	text, col := m.toast, cAccent
 	switch {
 	case m.hover != "": // where the link under the mouse goes: links behind words do not say it
 		text, col = "↗ "+m.hover, cLink
+	case text != "":
 	case m.err != "":
 		text, col = m.err, cErr
-	case text == "" && m.note != "":
+	default:
 		text, col = m.note, cMuted
 	}
 	if text == "" || maxW < 6 {
-		return ""
+		return nil
 	}
-	return chip(col, cBoost, "▌", false) + chip(cFg, cBoost, " "+cut(text, maxW-3)+" ", false)
+	rows := []string{cut(text, maxW-3)}
+	if text = flat(text); ansi.StringWidth(text) > maxW-3 {
+		first, _, _ := strings.Cut(ansi.Wrap(text, maxW-3, ""), "\n")
+		rows = []string{first, cut(strings.TrimSpace(strings.TrimPrefix(text, first)), maxW-3)}
+	}
+	w := 0
+	for _, r := range rows {
+		w = max(w, ansi.StringWidth(r))
+	}
+	for i, r := range rows {
+		rows[i] = chip(col, cBoost, "▌", false) + chip(cFg, cBoost, " "+fit(r, w)+" ", false)
+	}
+	return rows
 }
 
 // listHead is the top of the chat list: the app's name, how many chats are unread, and the search field.
@@ -665,7 +700,7 @@ func (m model) composeBox(w int) []string {
 // hints is the bottom row: the keys of what is open, as key caps, in the platform's spelling.
 func (m model) hints(w int) string {
 	type hint struct{ key, what string }
-	hs := []hint{{"enter", "gửi"}, {"alt+enter", "xuống dòng"}, {"", "chuột phải: thao tác"}, {"F1", "trợ giúp"}}
+	hs := []hint{{"enter", "gửi"}, {"alt+enter", "xuống dòng"}, {"", "chuột phải: thao tác"}, {"F1", "trợ giúp"}, {"esc", "đóng"}} // Esc last: the first to go in a narrow window
 	switch {
 	case m.fw != nil:
 		hs = []hint{{"↑↓", "chọn chat"}, {"enter", "chọn, lần nữa để gửi"}, {"esc", "huỷ"}}
@@ -685,7 +720,7 @@ func (m model) hints(w int) string {
 		}
 		hs = append([]hint{{"ctrl+x", what}}, hs...)
 	}
-	out := ""
+	out, used := "", 0
 	for _, h := range hs { // whole hints only: one cut in the middle ("chuyể…") read as a typo
 		var part string
 		switch {
@@ -699,7 +734,7 @@ func (m model) hints(w int) string {
 		if out != "" {
 			part = "   " + part
 		}
-		if ansi.StringWidth(out+part) > w {
+		if used += ansi.StringWidth(part); used > w { // each part measured once, not the growing row
 			break
 		}
 		out += part
@@ -752,7 +787,7 @@ func (m model) View() string {
 	// right: title, topics, messages, reply bar, input
 	c := m.curChat()
 	head := ink(cMuted, "Chọn một chat ở bên trái")
-	end := m.toastBox(rw / 2)
+	end := ""
 	if c != nil {
 		head = inkB(cFg, cut(c.title, max(rw/2, 10)))
 		tp := -1
@@ -764,15 +799,22 @@ func (m model) View() string {
 		} else if sub := chatSubtitle(c, now); sub != "" {
 			head += ink(cMuted, "  ·  "+sub)
 		}
-		if end == "" {
-			end = ink(cMuted, "Tìm ") + keyCap("ctrl+f")
+		end = ink(cMuted, "Tìm ") + keyCap("ctrl+f")
+	}
+	under := ""                                                        // the second row of a long notice, flush with the first
+	if m.toast != "" || m.err != "" || m.note != "" || m.hover != "" { // only then is the title measured: not every frame
+		// half the row, or all the title leaves free
+		if box := m.toastBox(max(rw/2, rw-5-ansi.StringWidth(head))); len(box) > 0 {
+			if end = box[0]; len(box) > 1 {
+				under = strings.Repeat(" ", max(rw-2-ansi.StringWidth(box[1]), 0)) + box[1]
+			}
 		}
 	}
 	headW := max(rw-4-ansi.StringWidth(end)-1, 1)
 	right := []string{
 		paint("", rw, cFg, cSurface),
 		paint("  "+fit(head, headW)+" "+end, rw, cFg, cSurface),
-		paint("", rw, cFg, cSurface),
+		paint(under, rw, cFg, cSurface),
 	}
 	if m.ms != nil { // Ctrl+F: the header becomes the search field, drawn like the chat search on the left
 		right = m.msField(rw)
@@ -846,12 +888,19 @@ func (m model) viewerView() string {
 	if len(pic.rows) > 0 { // iTerm2/Sixel: painted over the blank rows once this frame is out
 		queueDraw(1+(max(m.h-2, 1)-len(pic.rows))/2, (m.w-ansi.StringWidth(pic.rows[0]))/2, pic)
 	}
-	hint := "Esc / Q đóng · O mở bằng ứng dụng hệ thống"
-	if m.err != "" {
+	hint := "Esc đóng · +/− phóng to · ←↑↓→ dời · S lưu · O mở bằng ứng dụng hệ thống"
+	switch { // the title row is covered: errors and "Đã lưu …" are said here
+	case m.err != "":
 		hint = m.err
+	case m.toast != "":
+		hint = m.toast
 	}
 	var b strings.Builder
-	b.WriteString(paint(" "+inkB(cFg, m.viewer.title), m.w, cFg, cPanel) + "\n")
+	title := m.viewer.title
+	if m.viewer.zoom > 1 {
+		title += "  ×" + strconv.Itoa(m.viewer.zoom)
+	}
+	b.WriteString(paint(" "+inkB(cFg, title), m.w, cFg, cPanel) + "\n")
 	for _, l := range strings.Split(body, "\n") {
 		b.WriteString(paint(l, m.w, cFg, cBg) + "\n")
 	}
@@ -887,21 +936,22 @@ type bodyCache struct {
 	out         bool
 	rows        []string
 	hits        []hitSpec
+	cards       int
 }
 
 // cachedBody reuses the drawing of a message when nothing it depends on changed: drawing every body again
 // (entities, wrapping, cards) is most of the cost of a render, and a render happens on every update.
-func (m *model) cachedBody(l line, bw, cw int, next map[*tg.Message]bodyCache) ([]string, []hitSpec) {
+func (m *model) cachedBody(l line, bw, cw int, next map[*tg.Message]bodyCache) ([]string, []hitSpec, int) {
 	if l.msg == nil {
 		return m.body(l, bw, cw)
 	}
 	c, ok := m.bodies[l.msg]
 	if !ok || c.text != l.text || c.bw != bw || c.cw != cw || c.out != l.out || c.hover != m.hover {
-		rows, hits := m.body(l, bw, cw)
-		c = bodyCache{l.text, m.hover, bw, cw, l.out, rows, hits}
+		rows, hits, cards := m.body(l, bw, cw)
+		c = bodyCache{l.text, m.hover, bw, cw, l.out, rows, hits, cards}
 	}
 	next[l.msg] = c
-	return c.rows, c.hits
+	return c.rows, c.hits, c.cards
 }
 
 // quoteOf is the drawn quote of a loaded message, remembered: measuring and colouring the start of the

@@ -133,7 +133,7 @@ func TestClickOnFileDoesNotDownload(t *testing.T) {
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	m := a.m()
 	n := a.rec.count()
-	a.send(tea.MouseMsg{X: m.side + 5, Y: m.msgY() + m.lineAt[0] - m.vp.YOffset, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	clickAt(a.send, m.side+5, m.msgY()+m.lineAt[0]-m.vp.YOffset)
 	if a.rec.count() != n || !strings.Contains(a.m().toast, "Enter để tải big.zip (5.0 GB)") {
 		t.Fatalf("a click must only select; requests %d→%d toast=%q", n, a.rec.count(), a.m().toast)
 	}

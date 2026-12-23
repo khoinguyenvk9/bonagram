@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,8 @@ type config struct {
 	fps                     int    // renderer frame rate cap
 	icons                   bool   // Nerd Font icons in menus (BONAGRAM_ICONS=off for fonts without them)
 	ghost                   bool   // never tell others we read, type or are online (BONAGRAM_GHOST=off restores that)
+	hideNotice              bool   // desktop notifications say who wrote, not what (BONAGRAM_NOTIFY_PREVIEW=off)
+	downloads               string // folder files and photos are saved in (BONAGRAM_DOWNLOADS); "" = ~/Downloads
 	keepDays                int    // days of others' messages kept in the journal (BONAGRAM_KEEP; 0 = no journal)
 }
 
@@ -45,9 +48,14 @@ type thumb struct {
 }
 
 type viewer struct {
-	pic   picture
-	path  string
-	title string
+	pic    picture
+	path   string
+	title  string
+	name   string      // the file S saves it as in Downloads
+	img    image.Image // the picture, read when first zoomed
+	busy   bool        // a zoom step is being drawn: keys wait for it
+	zoom   int         // 0 or 1: all of it; else that many times larger, around (cx, cy)
+	cx, cy float64     // the middle of what is shown, as fractions of the picture
 }
 
 type (
@@ -117,6 +125,7 @@ type (
 		mk, text string
 		id       int
 		err      error
+		pend     []member // the mentions picked for it, given back with the text when it fails (unsent)
 	}
 	// actMsg: the result of an action on a message (edit, delete, react, forward, upload).
 	actMsg struct {
@@ -194,7 +203,9 @@ type model struct {
 	more    map[string]bool   // older messages may exist
 	told    map[string]bool   // "start of chat" already shown
 	loading bool
-	redraw  bool // a renderTick is already scheduled
+	btnDown button // the button of the input row the mouse went down on: it acts when let go there
+	opening string // key of the chat whose messages (or topics) are being fetched: its empty view says so
+	redraw  bool   // a renderTick is already scheduled
 	thumbs  map[int]*thumb
 	lineAt  []int      // first content line of each message of the open view
 	hits    []copyHit  // copy buttons of the open view
@@ -235,7 +246,7 @@ type model struct {
 	lazy      string          // view opened by Ctrl+N/P: marked read only if the user stays (readLater)
 	lazySeq   int
 	rows      []string                  // the message view as drawn, row by row (for selecting text)
-	rowOut    []bool                    // which rows belong to a message of ours
+	rowSel    []cols                    // the columns of each row a drag can mark: what a message says
 	vlines    []string                  // the message view's content, row by row, as last set (setContent)
 	txt       selection                 // text selected with the mouse
 	quotes    map[string]string         // quote lines already measured
@@ -389,14 +400,14 @@ func (m *model) reactReadCmd(c *chat) tea.Cmd {
 	}
 }
 
-func (m model) sendCmd(c chat, mk, text string, replyTo int, ents []tg.MessageEntityClass) tea.Cmd {
+func (m model) sendCmd(c chat, mk, text string, replyTo int, ents []tg.MessageEntityClass, pend []member) tea.Cmd {
 	ctx, api, tp := m.ctx, m.api, 0
 	if c.forum {
 		tp = c.topic
 	}
 	return func() tea.Msg {
 		id, err := sendText(ctx, api, c.peer, text, replyTo, tp, ents)
-		return sentMsg{mk, text, id, err}
+		return sentMsg{mk, text, id, err, pend}
 	}
 }
 
@@ -826,7 +837,11 @@ func osc(title, body string) string {
 // --- update ----------------------------------------------------------------------
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	was := m.err
 	cmd := m.update(msg)
+	if m.err != was && m.err != "" { // a new error is the newest thing: the notice before it gives way (toastBox)
+		m.toast = ""
+	}
 	if was := m.side; m.w > 0 { // searching opens the folded list, picking a chat folds it again
 		if m.fitSide(); m.side != was {
 			m.layout()
@@ -884,7 +899,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 
 	case chatsMsg:
 		if msg.err != nil {
-			m.err = "tải danh sách chat lỗi: " + msg.err.Error()
+			m.err = "tải danh sách chat lỗi: " + errText(msg.err)
 			return nil
 		}
 		old := map[string]chat{}
@@ -918,11 +933,15 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		c := &m.chats[i]
-		if msg.err != nil {
-			m.err = "tải topic lỗi: " + msg.err.Error()
-		}
 		if msg.err != nil && msg.quiet {
 			return nil // keep what we have; a background refresh failing is not worth a message
+		}
+		if msg.err != nil {
+			m.err = "tải topic lỗi: " + errText(msg.err)
+			if msg.key == m.opening {
+				m.opening = ""
+				m.render()
+			}
 		}
 		was := c.topic
 		c.topics = append([]topic{}, msg.topics...) // non-nil: loaded, even if empty
@@ -945,8 +964,12 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		return m.onAround(msg)
 
 	case histMsg:
+		if msg.key == m.opening && msg.mk == m.mk() {
+			m.opening = ""
+		}
 		if msg.err != nil {
-			m.err = "tải tin nhắn lỗi: " + msg.err.Error()
+			m.err = "tải tin nhắn lỗi: " + errText(msg.err)
+			m.render() // the empty view now says it failed
 			return nil
 		}
 		m.msgs[msg.mk], m.more[msg.mk] = msg.lines, msg.more
@@ -975,7 +998,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case olderMsg:
 		m.loading = false
 		if msg.err != nil {
-			m.err = "tải tin cũ lỗi: " + msg.err.Error()
+			m.err = "tải tin cũ lỗi: " + errText(msg.err)
 			return nil
 		}
 		cur, has := m.msgs[msg.mk]
@@ -1015,12 +1038,22 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 
 	case viewMsg:
+		if m.cur == "" { // the chat was closed while its picture loaded: it stays closed (the picture is cached)
+			break
+		}
 		v := msg.v
 		m.viewer = &v
+		if len(m.xfers) == 0 { // "Đang tải ảnh…" is over; a running transfer keeps its own note
+			m.note = ""
+		}
+	case zoomMsg:
+		return m.onZoom(msg)
 	case toastMsg:
 		return m.toastCmd(msg.text)
 	case playMsg:
-		m.note = ""
+		if m.note = ""; m.cur == "" { // as viewMsg
+			break
+		}
 		return tea.ExecProcess(exec.Command(mpvPath(), mpvArgs(msg.path)...), func(err error) tea.Msg {
 			if err != nil {
 				return doneMsg{"phát video lỗi: " + err.Error(), true, nil}
@@ -1058,7 +1091,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 	case sentMsg:
 		if msg.err != nil {
-			m.err = "gửi lỗi: " + msg.err.Error()
+			m.err = "gửi lỗi: " + errText(msg.err)
+			m.unsent(msg)
 			return nil
 		}
 		m.numberSent(msg)
@@ -1159,6 +1193,7 @@ func (m *model) openAs(i int, lazy bool) tea.Cmd {
 	m.arrive()
 	m.stopSearch()
 	if c.forum { // always ask again: topics, their unread counts and new topics may have changed
+		m.opening = c.key
 		m.layout()
 		m.fixTop()
 		m.render()
@@ -1173,7 +1208,8 @@ func (m *model) enter(c *chat) tea.Cmd {
 	mk := mkFor(c, c.topic)
 	_, cached := m.msgs[mk]
 	cmds := []tea.Cmd{m.reactReadCmd(c)}
-	if !cached {
+	if m.opening = ""; !cached {
+		m.opening = c.key
 		cmds = append(cmds, m.loadCmd(*c, mk))
 	}
 	if n := m.unreadHere(c); n > 0 {
@@ -1380,13 +1416,16 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 				if t != nil {
 					where += " › " + t.title
 				}
-				say, sep := body, ": "
+				say, sep, notice := body, ": ", body
+				if m.cfg.hideNotice {
+					notice = "Tin nhắn mới"
+				}
 				if c.key[0] != 'u' && !c.broadcast { // a group: say who wrote, like Telegram's notifications
-					say, sep = l.from+": "+body, " · "
+					say, sep, notice = l.from+": "+body, " · ", l.from+": "+notice
 				}
 				cmds = append(cmds, m.toastCmd(where+sep+say))
 				if !m.focused {
-					termWrite(osc(where, say))
+					termWrite(osc(where, notice))
 				}
 			}
 		}
@@ -1418,6 +1457,12 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		return tea.Quit
 	}
 	m.clearSel()
+	if s == "esc" && m.err != "" { // whatever else Esc does here, it also puts the error away
+		m.err = ""
+		if m.idle() {
+			return nil // nothing else to cancel: this Esc was for the error, the next one closes the chat
+		}
+	}
 	if m.menu != nil {
 		return m.menuKey(s)
 	}
@@ -1498,6 +1543,10 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "esc":
+		if m.idle() {
+			m.closeChat()
+			return nil
+		}
 		busy := m.attach != nil || m.edit != nil || m.reply != nil
 		m.cancelCompose()
 		if busy {
@@ -1593,7 +1642,28 @@ func (m *model) send() tea.Cmd {
 	m.render()
 	m.vp.GotoBottom()
 	m.mactive, m.mc = false, nil
-	return m.sendCmd(cp, mk, plain, rt, append(fmts, m.mentionEnts(plain)...))
+	pend := m.pend // mentionEnts uses them up; a send that fails gives them back with the text (unsent)
+	return m.sendCmd(cp, mk, plain, rt, append(fmts, m.mentionEnts(plain)...), pend)
+}
+
+// idle says that Esc has nothing left to cancel in the open chat: no popup, search, selection, reply, edit,
+// attachment, question or stretch of old messages. The next Esc then closes the chat.
+func (m *model) idle() bool {
+	return m.curChat() != nil && m.menu == nil && m.fw == nil && !m.help && m.viewer == nil && m.ms == nil &&
+		!m.searching && !m.browse && m.attach == nil && m.edit == nil && m.reply == nil &&
+		m.delID == 0 && m.react == nil && !m.detached[m.mk()]
+}
+
+// closeChat puts the open chat away (Esc with nothing left to cancel, as in Telegram): the pane asks to
+// choose a chat again, so the messages are off the screen when somebody looks over the user's shoulder. The
+// draft is kept (leave); with no chat open the keys go to the chat search, as at the start.
+func (m *model) closeChat() {
+	m.leave()
+	m.cur, m.note, m.opening, m.lazy = "", "", "", "" // a chat only glanced at (Ctrl+N/P) and closed stays unread
+	m.toast = ""                                      // it may name a file or a message of this chat
+	m.startSearch(false)
+	m.layout()
+	m.render()
 }
 
 // cancelCompose is Esc in the input: drops the edit or the reply.
@@ -1793,6 +1863,23 @@ func (m *model) viewerKey(s string) tea.Cmd {
 			drawnID.Store(0)
 			return tea.ClearScreen
 		}
+	case "+", "=":
+		return m.zoomView(max(m.viewer.zoom, 1)*2, 0, 0)
+	case "-", "_":
+		return m.zoomView(max(m.viewer.zoom, 1)/2, 0, 0)
+	case "0":
+		return m.zoomView(1, 0, 0)
+	case "left":
+		return m.zoomView(m.viewer.zoom, -1, 0)
+	case "right":
+		return m.zoomView(m.viewer.zoom, 1, 0)
+	case "up":
+		return m.zoomView(m.viewer.zoom, 0, -1)
+	case "down":
+		return m.zoomView(m.viewer.zoom, 0, 1)
+	case "s":
+		path, name := m.viewer.path, m.viewer.name
+		return func() tea.Msg { return keptMsg(path, name) }
 	case "o":
 		if err := openExternal(m.viewer.path); err != nil {
 			m.err = "không mở được: " + err.Error()
@@ -1801,9 +1888,86 @@ func (m *model) viewerKey(s string) tea.Cmd {
 	return nil
 }
 
+// zoomMsg is the viewer's picture drawn again at a zoom (zoomView).
+type zoomMsg struct {
+	path   string
+	img    image.Image // the picture as read, kept for the next step
+	pic    picture
+	zoom   int
+	cx, cy float64
+	same   bool // nothing to change: at an edge, or already whole
+	err    error
+}
+
+// zoomView draws the viewer's picture again at a zoom, moved by (dx, dy) quarters of what is shown. The photo
+// Telegram sends has up to 2560 px a side and the fitted view shows far fewer, so small text in a screenshot
+// only becomes readable zoomed in. A step takes up to ~150 ms (scaling, PNG, sending it to the terminal), so
+// it runs as a command and keys pressed meanwhile are dropped: a held arrow moves as fast as it can be drawn.
+func (m *model) zoomView(zoom int, dx, dy float64) tea.Cmd {
+	v := m.viewer
+	if v.busy {
+		return nil
+	}
+	v.busy = true
+	cur, cx, cy := v.zoom, v.cx, v.cy
+	if cur < 1 {
+		cur, cx, cy = 1, 0.5, 0.5
+	}
+	zoom = max(1, min(zoom, zoomMax))
+	img, path, w, h := v.img, v.path, m.w, m.h-2
+	return func() tea.Msg {
+		if img == nil {
+			var err error
+			if img, err = loadImage(path); err != nil {
+				return zoomMsg{path: path, err: err}
+			}
+		}
+		b := img.Bounds()
+		if b.Dx() < 1 || b.Dy() < 1 {
+			return zoomMsg{path: path, img: img, same: true}
+		}
+		r := zoomRect(b, zoom, cx+dx/float64(4*zoom), cy+dy/float64(4*zoom))
+		if r == zoomRect(b, cur, cx, cy) {
+			return zoomMsg{path: path, img: img, same: true}
+		}
+		pic, err := viewImage(cropped(img, r), w, h)
+		// the middle of what is really shown: after an edge pushed the view back, the next step moves at once
+		return zoomMsg{path, img, pic, zoom,
+			(float64(r.Min.X-b.Min.X) + float64(r.Dx())/2) / float64(b.Dx()),
+			(float64(r.Min.Y-b.Min.Y) + float64(r.Dy())/2) / float64(b.Dy()), false, err}
+	}
+}
+
+// onZoom puts the picture drawn by zoomView in the viewer, unless that was closed or shows another one.
+func (m *model) onZoom(z zoomMsg) tea.Cmd {
+	v := m.viewer
+	if v == nil || v.path != z.path {
+		dropImage(z.pic.id)
+		return nil
+	}
+	v.busy = false
+	if z.img != nil {
+		v.img = z.img
+	}
+	switch {
+	case z.err != nil:
+		m.err = "không vẽ được ảnh: " + z.err.Error()
+	case !z.same:
+		dropImage(v.pic.id)
+		v.pic, v.zoom, v.cx, v.cy = z.pic, z.zoom, z.cx, z.cy
+		if z.pic.raw != "" { // iTerm2/Sixel: painted after a frame is written, and a move leaves the frame as it was
+			return tea.ClearScreen
+		}
+	}
+	return nil
+}
+
 // --- mouse --------------------------------------------------------------------------
 
 func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
+	if m.help || m.viewer != nil || m.fw != nil || m.menu != nil { // a popup takes the mouse: an armed button is let go
+		m.btnDown = btnNone
+	}
 	if m.help {
 		switch e.Button {
 		case tea.MouseButtonWheelUp:
@@ -1862,6 +2026,15 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		} else {
 			saveSide(m.sideWant)
 		}
+	case m.btnDown != btnNone && e.Action == tea.MouseActionRelease:
+		b := m.btnDown
+		if m.btnDown = btnNone; m.buttonAt(e.X, e.Y) != b {
+			break
+		}
+		if b == btnClip {
+			return m.pickCmd()
+		}
+		return m.send()
 	case m.txt.on && e.Action == tea.MouseActionMotion:
 		m.dragSel(e)
 	case m.txt.on && e.Action == tea.MouseActionRelease:
@@ -1915,27 +2088,44 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 		m.vp.GotoBottom()
 	case press && e.Y >= m.msgY()+m.vp.Height && e.Y < m.h-1 && m.curChat() != nil: // the input box and the row above it
 		m.focusInput()
-		if x0 := m.side + 1 + 3 + max(m.vp.Width-6, 4) - m.btnW(); m.btnW() > 0 && e.Y == m.h-3 && e.X >= x0 && e.X < x0+m.btnW() {
-			clip, _ := m.buttonWidths()
-			switch at := e.X - x0 - m.buttonLead(); {
-			case at < 0: // the blank before the buttons
-			case at < clip+1: // the paperclip and the space after it
-				return m.pickCmd()
-			default:
-				return m.send()
-			}
+		if m.btnDown = m.buttonAt(e.X, e.Y); m.btnDown != btnNone {
+			break // it acts on the release: a press in the wrong place can still be taken back
 		}
 		if top := m.h - 2 - m.in.Height(); e.Y >= top && e.Y < m.h-2 { // a click in the text moves the cursor there
 			m.in.ClickAt(e.Y-top, e.X-(m.side+1+2+1+1))
 			m.emojiCheck()
 		}
-	case press:
+	case press: // only the start of a drag: what a click does waits for the release (endSel)
 		m.beginSel(e)
-		return m.clickMessage(e.X, e.Y)
 	case e.Button == tea.MouseButtonWheelUp || e.Button == tea.MouseButtonWheelDown:
 		return m.scroll(e, e.Button == tea.MouseButtonWheelUp)
 	}
 	return nil
+}
+
+// button is one of the two buttons at the end of the input row.
+type button int
+
+const (
+	btnNone button = iota
+	btnClip
+	btnSend
+)
+
+// buttonAt is the button of the input row under a screen cell.
+func (m *model) buttonAt(x, y int) button {
+	x0 := m.side + 1 + 3 + max(m.vp.Width-6, 4) - m.btnW()
+	if m.btnW() <= 0 || m.curChat() == nil || y != m.h-3 || x < x0 || x >= x0+m.btnW() {
+		return btnNone
+	}
+	clip, _ := m.buttonWidths()
+	switch at := x - x0 - m.buttonLead(); {
+	case at < 0: // the blank before the buttons
+		return btnNone
+	case at < clip+1: // the paperclip and the space after it
+		return btnClip
+	}
+	return btnSend
 }
 
 // focusInput is a click on the input box: leave browsing or searching and drop any question that was open.
@@ -2021,19 +2211,19 @@ func (m *model) mediaCmd(l line) tea.Cmd {
 		pr = newXfer(docName(d), d.Size, true)
 		ctx = m.startXfer(ctx, pr)
 	} else {
-		m.note = "⬇ Đang tải ảnh…"
+		m.err, m.note = "", "⬇ Đang tải ảnh…"
 	}
 	work := func() tea.Msg {
 		if ph, ok := photoOf(l.msg); ok || saved != "" {
 			path, err := saved, error(nil)
 			if path == "" {
-				path, err = downloadPhoto(ctx, api, ph, false)
+				path, err = photoOfMessage(ctx, api, p, l.id, ph)
 			}
 			if err != nil {
 				return doneMsg{"tải ảnh lỗi: " + errText(err), true, nil}
 			}
 			if pic, err := renderViewerImage(path, w, h-2); err == nil {
-				return viewMsg{viewer{pic, path, title}}
+				return viewMsg{viewer{pic: pic, path: path, title: title, name: photoName(l.at)}}
 			}
 			openURL(path)
 			return doneMsg{"Đã mở ảnh bằng ứng dụng hệ thống", false, nil}
@@ -2063,7 +2253,7 @@ func (m *model) mediaCmd(l line) tea.Cmd {
 		}
 		if strings.HasPrefix(d.MimeType, "image/") {
 			if pic, err := renderViewerImage(path, w, h-2); err == nil {
-				return viewMsg{viewer{pic, path, title}}
+				return viewMsg{viewer{pic: pic, path: path, title: title, name: filepath.Base(path)}}
 			}
 		}
 		if k := infoOf(d).kind; (k == "video" || k == "gif") && mpvPath() != "" {
@@ -2080,6 +2270,36 @@ func (m *model) mediaCmd(l line) tea.Cmd {
 		return tea.Batch(work, xferTickCmd(pr))
 	}
 	return work
+}
+
+// savePhotoCmd puts the photo of l in the Downloads folder (menu "Lưu ảnh"; in the viewer, S): Enter only
+// fetches it into the hidden cache, where nobody finds it.
+func (m *model) savePhotoCmd(l line) tea.Cmd {
+	ctx, api, saved, name := m.ctx, m.api, m.savedPic(l), photoName(l.at)
+	var peer tg.InputPeerClass
+	if c := m.curChat(); c != nil {
+		peer = c.peer
+	}
+	m.err, m.note = "", "⬇ Đang tải ảnh…"
+	return func() tea.Msg {
+		path, err := saved, error(nil)
+		if ph, ok := photoOf(l.msg); ok && path == "" {
+			path, err = photoOfMessage(ctx, api, peer, l.id, ph)
+		}
+		if err != nil {
+			return doneMsg{"tải ảnh lỗi: " + errText(err), true, nil}
+		}
+		return keptMsg(path, name)
+	}
+}
+
+// keptMsg is the answer of saving a photo: where it is now, or why not.
+func keptMsg(src, name string) tea.Msg {
+	path, err := keepPhoto(src, name)
+	if err != nil {
+		return doneMsg{"lưu ảnh lỗi: " + errText(err), true, nil}
+	}
+	return doneMsg{"Đã lưu " + path, false, nil}
 }
 
 // thumbCmds downloads thumbnails for the newest few photos of the open view (BONAGRAM_PREVIEWS=1), pictures sent
@@ -2248,10 +2468,15 @@ func (m *model) onReact(ev reactMsg) tea.Cmd {
 			if r.emoji == "" {
 				r.emoji = "react"
 			}
+			const noBody = "tin của bạn"
 			if body == "" {
-				body = "tin của bạn"
+				body = noBody
 			}
-			text := who + " thả " + r.emoji + " vào: " + body
+			did := who + " thả " + r.emoji + " vào: "
+			text, notice := did+body, did+body
+			if m.cfg.hideNotice {
+				notice = did + noBody
+			}
 			toast := c.title + " · " + text
 			if c.key[0] == 'u' { // the name is the chat's: once is enough
 				toast = text
@@ -2259,7 +2484,7 @@ func (m *model) onReact(ev reactMsg) tea.Cmd {
 			termWrite("\a")
 			cmds = append(cmds, m.toastCmd(toast))
 			if !m.focused {
-				termWrite(osc(c.title, text))
+				termWrite(osc(c.title, notice))
 			}
 		}
 	}

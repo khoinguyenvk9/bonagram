@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/gotd/td/bin"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/auth"
 	"github.com/gotd/td/telegram/message/peer"
@@ -183,6 +184,37 @@ func toEdit(e tg.Entities, msg tg.MessageClass) tea.Msg {
 	return editMsg{key: key, line: l}
 }
 
+// replyWait is how long a request that only reads may wait for its answer.
+const replyWait = 30 * time.Second
+
+// readGroups are the API groups whose get…/search… methods the app calls and may ask twice without harm.
+var readGroups = map[string]bool{"messages": true, "channels": true, "contacts": true, "users": true}
+
+// readVerbs start the names of the methods that only read.
+var readVerbs = []string{"get", "search"}
+
+// replyWithin gives requests that only read a deadline on the main connection: when it passes gotd reconnects,
+// sends the request once more and then fails it. Without one a lost answer waited for ever: the opened chat
+// stayed empty, a search kept spinning, older messages could not be loaded again (m.loading). Everything else
+// gets none: a send or a delete must not go twice, downloads have their own watchdog (fetchP), and the
+// updates manager looks after its own requests.
+func replyWithin(in bin.Encoder) time.Duration {
+	n, ok := in.(interface{ TypeName() string })
+	if !ok {
+		return 0
+	}
+	group, method, _ := strings.Cut(n.TypeName(), ".")
+	for _, verb := range readVerbs {
+		if readGroups[group] && strings.HasPrefix(method, verb) {
+			return replyWait
+		}
+	}
+	return 0
+}
+
+// optOff is the value that turns an on-by-default BONAGRAM_* option off.
+const optOff = "off"
+
 // loadConfig reads the optional BONAGRAM_* settings (env file first, then the environment);
 // bad or out-of-range values fall back to the default or the nearest bound.
 func loadConfig() config {
@@ -207,10 +239,24 @@ func loadConfig() config {
 		previewCnt:  num("BONAGRAM_PREVIEW_COUNT", 8, 0, 50),
 		images:      get("BONAGRAM_IMAGES"),
 		fps:         num("BONAGRAM_FPS", 60, 10, 120),
-		icons:       get("BONAGRAM_ICONS") != "off",
-		ghost:       get("BONAGRAM_GHOST") != "off",
+		icons:       get("BONAGRAM_ICONS") != optOff,
+		ghost:       get("BONAGRAM_GHOST") != optOff,
+		hideNotice:  get("BONAGRAM_NOTIFY_PREVIEW") == optOff,
 		keepDays:    num("BONAGRAM_KEEP", 7, 0, 365),
+		downloads:   folderOf(get("BONAGRAM_DOWNLOADS")),
 	}
+}
+
+// folderOf is a folder setting as a full path: a leading ~ is the home folder; "" when it is not a full path
+// (a relative one would depend on where the app was started).
+func folderOf(p string) string {
+	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(p, "~") && (len(p) == 1 || os.IsPathSeparator(p[1])) {
+		p = filepath.Join(home, p[1:])
+	}
+	if !filepath.IsAbs(p) {
+		return ""
+	}
+	return filepath.Clean(p)
 }
 
 func fileMissing(path string) bool {
@@ -379,6 +425,7 @@ func run(ctx context.Context) error {
 	opts := telegram.Options{
 		SessionStorage: &telegram.FileSessionStorage{Path: filepath.Join(configDir(), "session.json")},
 		UpdateHandler:  gaps,
+		RequestTimeout: replyWithin,
 	}
 	if loadConfig().ghost {
 		opts.Middlewares = []telegram.Middleware{offlineAfter(time.Second)}
@@ -395,6 +442,7 @@ func run(ctx context.Context) error {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		cfg := loadConfig()
+		downloadsTo = cfg.downloads
 		switch cfg.images { // BONAGRAM_IMAGES=kitty|iterm|sixel|blocks overrides the terminal guess
 		case "kitty":
 			kitty, rawProto = true, ""

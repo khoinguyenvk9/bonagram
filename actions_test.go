@@ -666,7 +666,7 @@ func TestClickSelectsMessageForActions(t *testing.T) {
 		t.Fatal("setup: should not be browsing")
 	}
 	y := m.msgY() + m.lineAt[0] - m.vp.YOffset // the first message (own, id 5)
-	a.send(tea.MouseMsg{X: m.side + 5, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	clickAt(a.send, m.side+5, y)
 	m = a.m()
 	if !m.browse || m.lines()[m.bsel].id != 5 || m.reply != nil {
 		t.Fatalf("a click should highlight the message without replying: browse=%v reply=%v", m.browse, m.reply)
@@ -827,7 +827,7 @@ func TestFileButtonClick(t *testing.T) {
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	m := a.m()
 	x0 := m.side + 1 + 3 + max(m.vp.Width-6, 4) - m.btnW()
-	cmd := a.send(tea.MouseMsg{X: x0 + m.buttonLead() + 1, Y: m.h - 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	cmd := clickAt(a.send, x0+m.buttonLead()+1, m.h-3)
 	if cmd == nil || !a.m().picking { // the command (the dialog) is deliberately not run here
 		t.Fatal("a click on [Tệp] should open the picker")
 	}

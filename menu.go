@@ -71,14 +71,14 @@ func (m *model) menuFor(l line) []menuItem {
 	if l.gone { // Telegram no longer has it: only what is kept here can be used
 		it := append([]menuItem{{icon: icCopy, label: "Chép tin", hint: "C", run: func(m *model) tea.Cmd { return m.copyFrom(l) }}}, write...)
 		if m.hasPhoto(l) {
-			it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
+			it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }}, savePhotoItem(l))
 		}
 		return append(it, m.journalItems(c.key, l)...)
 	}
 	it := []menuItem{{icon: icReply, label: "Trả lời", hint: "^R", run: func(m *model) tea.Cmd { m.setReply(&l); return nil }}}
 	it = append(it, write...)
 	if _, p := photoOf(l.msg); p {
-		it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
+		it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }}, savePhotoItem(l))
 	} else if d, ok := docOf(l.msg); ok {
 		it = append(it, menuItem{icon: icDownload, label: "Tải tệp · " + humanSize(d.Size), hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
 	}
@@ -547,4 +547,9 @@ func (m *model) msgIndexAt(y int) (int, bool) {
 		}
 	}
 	return i, i < len(m.lines())
+}
+
+// savePhotoItem is "Lưu ảnh" of a message with a photo: it has no browse key, in the viewer it is S.
+func savePhotoItem(l line) menuItem {
+	return menuItem{icon: icDownload, label: "Lưu ảnh", run: func(m *model) tea.Cmd { return m.savePhotoCmd(l) }}
 }

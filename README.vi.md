@@ -233,6 +233,8 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 ### Soạn và gửi
 
 - **Gửi:** gõ rồi `⏎`. **Xuống dòng:** `⌥⏎` (Alt+Enter) hoặc `Ctrl+J`. Ô soạn cao dần tới 6 dòng rồi cuộn; dán văn bản nhiều dòng giữ nguyên các dòng. Phần lớn terminal gửi `Shift+Enter` giống `Enter`; nếu cài terminal gửi `Shift+Enter` thành `Alt+Enter` (iTerm2, Ghostty, Kitty đều được) thì `Shift+Enter` cũng xuống dòng.
+- **Thông báo và lỗi:** ô bên phải dòng tiêu đề hiện thông báo trong vài giây, tiến độ, và lỗi. Lỗi nằm lại tới khi bấm `Esc` hoặc tới thao tác kế tiếp của bạn, nhưng thông báo mới hơn vẫn hiện đè lên; nội dung dài thì xuống tiếp dòng bên dưới. Lỗi từ Telegram được nói bằng tiếng Việt khi app biết (*Telegram bắt chờ 30 giây*, *Telegram không trả lời*).
+- **Tin không gửi được** quay lại ô soạn đúng như bạn đã gõ, bấm `⏎` để gửi lại; nếu bạn đang soạn tin khác thì nó nằm lại trong chat với nhãn *chưa gửi được*.
 - **Trả lời:** `Ctrl+R` (tin mới nhất), hoặc chọn tin rồi `⏎`, hoặc chuột phải › Trả lời. `Esc` để huỷ.
 - **Emoji:** gõ `:` đầu một từ và ít nhất 2 chữ (`:haha`, `:camon`, `:tim`, `:like`, `:pho`): `←` `→` chọn, `Tab` hoặc `⏎` chèn. Tên có tiếng Anh và tiếng Việt không dấu.
 - **Nhắc tên:** trong nhóm, gõ `@` ở đầu một từ để hiện danh sách thành viên; `↑` `↓` chọn, `Tab` hoặc `⏎` chèn. Người không có username vẫn nhận được thông báo. Vài nhóm lớn ẩn danh sách thành viên; khi đó app báo không đọc được.
@@ -263,7 +265,7 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 **Chuột phải vào một tin** để mở menu:
 
 - Hàng trên cùng là **7 reaction**: click một emoji (hoặc phím `1`…`7`) là thả ngay; emoji đã thả có nền khác, click lại để gỡ.
-- Bên dưới là các thao tác, mỗi mục có biểu tượng và phím tắt tương ứng: **Trả lời, Xem ảnh / Tải tệp, Chép, Mở link, Chép link, Ghim, Chuyển tiếp, Sửa, Xoá** (Sửa và Xoá chỉ với tin của bạn).
+- Bên dưới là các thao tác, mỗi mục có biểu tượng và phím tắt tương ứng: **Trả lời, Xem ảnh / Lưu ảnh / Tải tệp, Chép, Mở link, Chép link, Ghim, Chuyển tiếp, Sửa, Xoá** (Sửa và Xoá chỉ với tin của bạn).
 - **Nhắn riêng cho …**, trên tin của người khác trong nhóm: mở chat riêng với người đó. Click vào tên phía trên tin cũng vậy. Dùng được cả với người không có username, là người `Ctrl+K` không tìm ra.
 - **Ai đã thả react ›** (tin có react): từng người kèm emoji họ thả, các dòng trên cùng để lọc theo một emoji; click vào tên để mở chat với người đó. Không ai được báo là bạn đã xem. Trong nhóm, Telegram chỉ cho xem với nhóm nhỏ (nhóm lớn thì không có mục này), kênh thì không bao giờ; tải tối đa 100 người, nhiều hơn thì tiêu đề ghi rõ.
 - **Ghim** mở menu con: trong nhóm chọn *Ghim và báo cho mọi người* hoặc *Ghim im lặng* (cần quyền admin); trong chat riêng chọn *Ghim cho cả hai bên* hoặc *Chỉ ghim cho tôi*. Tin đang ghim thì mục này là *Bỏ ghim*.
@@ -284,11 +286,11 @@ Cấu hình và phiên đăng nhập nằm trong `~/.config/bonagram/`:
 | `M` | Nhảy lên @mention gần nhất trong các tin đã tải |
 | `Esc` | Thôi chọn tin |
 
-**Bôi đen chữ:** kéo chuột qua chữ trong tin, thả ra là chữ được chép.
+**Bôi đen chữ:** kéo chuột qua chữ trong tin, thả ra là chữ được chép. Kéo qua nhiều tin thì chỉ lấy nội dung các tin, không lấy tên, giờ hay dấu đã đọc ở giữa.
 
 ### Ảnh, video và tệp
 
-**Ảnh** (`⏎` hoặc click để xem to; `Esc`/`Q` đóng, `O` mở bằng ứng dụng hệ thống):
+**Ảnh** (`⏎` hoặc click để xem to; `Esc`/`Q` đóng, `+`/`-` phóng to và thu nhỏ (tối đa ×8), phím mũi tên dời vùng xem khi đang phóng to, `0` về vừa khung, `S` lưu vào **Downloads** với tên `photo-<ngày>-<giờ>.jpg`, `O` mở bằng ứng dụng hệ thống; chuột phải › *Lưu ảnh* để lưu mà không cần mở):
 
 | Terminal | Trong danh sách tin | Xem toàn màn hình |
 |---|---|---|
@@ -301,7 +303,7 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 
 **Video và GIF:** `⏎` tải về rồi phát ngay trong terminal nếu máy có [mpv](https://mpv.io) (`q` để quay lại app); không có mpv thì mở bằng trình phát của hệ thống. Cài: `brew install mpv`, `apt install mpv` hoặc `winget install mpv`.
 
-**Tệp** hiện thành một dòng `PDF  tên tệp  2.3 MB  ⏎ tải`. `⏎` tải vào thư mục **Downloads**, trong lúc tải thanh tiêu đề hiện phần trăm và MB (`Ctrl+X` huỷ và xoá phần đã tải dở) (tệp trùng tên và cùng dung lượng thì dùng lại, khác thì thành `tên (1).đuôi`). Loại quen thuộc (ảnh, video, âm thanh, PDF, văn bản, Office) được mở bằng ứng dụng hệ thống; loại khác chỉ được chỉ ra trong trình quản lý tệp, **không bao giờ tự chạy**, vì mở bừa một tệp từ chat có thể chạy mã. Liên kết tệp hết hạn thì app tự lấy lại.
+**Tệp** hiện thành một dòng `PDF  tên tệp  2.3 MB  ⏎ tải`. `⏎` tải vào thư mục **Downloads** (đổi bằng `BONAGRAM_DOWNLOADS`), trong lúc tải thanh tiêu đề hiện phần trăm và MB (`Ctrl+X` huỷ và xoá phần đã tải dở) (tệp trùng tên và cùng dung lượng thì dùng lại, khác thì thành `tên (1).đuôi`). Loại quen thuộc (ảnh, video, âm thanh, PDF, văn bản, Office) được mở bằng ứng dụng hệ thống; loại khác chỉ được chỉ ra trong trình quản lý tệp, **không bao giờ tự chạy**, vì mở bừa một tệp từ chat có thể chạy mã. Liên kết tệp hết hạn thì app tự lấy lại.
 
 **Vị trí** hiện thành một dòng có link *Mở bản đồ ↗* (Google Maps).
 
@@ -340,7 +342,7 @@ Mới thử thật trên Kitty và Ghostty; các dòng khác theo tài liệu c�
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Di chuyển trong ô soạn |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Hoàn tác / xoá một từ / xoá tới đầu dòng |
 | `:tên` / `@tên` | Gợi ý emoji / nhắc tên |
-| `Esc` | Huỷ trả lời, huỷ sửa, bỏ tệp đã chọn |
+| `Esc` | Huỷ trả lời, huỷ sửa, bỏ tệp đã chọn; cất dòng lỗi. Khi không còn gì để huỷ, `Esc` đóng chat đang mở: khung bên phải quay về màn hình "chọn một chat", tin nhắn khuất khỏi màn hình (bản nháp được giữ) |
 
 **Chuột**
 
@@ -382,9 +384,11 @@ BONAGRAM_FPS=60
 | `BONAGRAM_PREVIEW_COUNT` | `8` (0–50) | Chỉ N ảnh mới nhất của chat có ảnh nhỏ |
 | `BONAGRAM_IMAGES` | tự nhận | `kitty`, `iterm`, `sixel` hoặc `blocks`: ép cách vẽ ảnh |
 | `BONAGRAM_FPS` | `60` (10–120) | Khung hình tối đa mỗi giây; thấp hơn thì tốn ít CPU hơn nhưng kém mượt |
+| `BONAGRAM_DOWNLOADS` | `~/Downloads` | Thư mục chứa tệp tải về và ảnh đã lưu, ví dụ `~/Downloads/Telegram` (tự tạo nếu chưa có; đường dẫn đầy đủ hoặc bắt đầu bằng `~`) |
 | `BONAGRAM_KEEP` | `7` (0–365) | Số ngày [nhật ký tin nhắn](#nhật-ký-tin-nhắn) giữ tin và ảnh của người khác; `0` để tắt |
 | `BONAGRAM_GHOST` | bật | `off` để gửi trạng thái đang soạn tin và online như app chính thức (đã đọc thì luôn gửi) |
 | `BONAGRAM_ICONS` | bật | `off` để bỏ biểu tượng trong menu (khi font của terminal không phải Nerd Font: biểu tượng hiện thành ô vuông) |
+| `BONAGRAM_NOTIFY_PREVIEW` | bật | `off` để ẩn nội dung tin trong thông báo desktop: chỉ còn tên người gửi và tên chat. Thông báo nhỏ trong app vẫn hiện nội dung |
 
 ### Nhật ký tin nhắn
 

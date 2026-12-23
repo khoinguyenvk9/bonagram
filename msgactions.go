@@ -39,6 +39,39 @@ func rawText(l line) string {
 
 // numberSent gives the line we showed for a message we sent the id the server answered with, so it can be
 // edited, deleted or reacted to straight away. If the server's own copy already arrived, that one stays.
+// unsent is a message Telegram did not take. It was drawn at once as if sent and the box was emptied, so the
+// user took it for sent, or had to type it again: its text goes back into the box as it was typed (Enter tries
+// again), unless something else is being written there, in which case it stays in the chat marked as not sent.
+func (m *model) unsent(s sentMsg) {
+	ls := m.msgs[s.mk]
+	for i := len(ls) - 1; i >= 0; i-- {
+		l := ls[i]
+		if !l.out || l.id != 0 || l.failed || l.text != s.text {
+			continue
+		}
+		if s.mk == m.mk() && m.in.Value() == "" && m.edit == nil && m.attach == nil && m.reply == nil { // the box is free
+			m.msgs[s.mk] = append(ls[:i:i], ls[i+1:]...)
+			text := l.text
+			if l.msg != nil {
+				text = toMarkdown(l.msg)
+			}
+			m.in.SetValue(text)
+			m.in.CursorEnd()
+			m.pend = s.pend                                                        // mentions of people without a username: entities again on the next send
+			if j := indexOfID(m.msgs[s.mk], l.replyTo); l.replyTo != 0 && j >= 0 { // it was a reply: it is one again
+				m.setReply(&m.msgs[s.mk][j])
+				m.layout()
+			}
+		} else {
+			ls[i].failed = true
+		}
+		if s.mk == m.mk() {
+			m.render()
+		}
+		return
+	}
+}
+
 func (m *model) numberSent(s sentMsg) {
 	if s.id == 0 {
 		return
@@ -50,7 +83,7 @@ func (m *model) numberSent(s sentMsg) {
 	ls := m.msgs[s.mk]
 	dup := indexOfID(ls, s.id) >= 0
 	for i := len(ls) - 1; i >= 0; i-- {
-		if ls[i].out && ls[i].id == 0 && ls[i].text == s.text {
+		if ls[i].out && ls[i].id == 0 && !ls[i].failed && ls[i].text == s.text {
 			if dup {
 				m.msgs[s.mk] = append(ls[:i:i], ls[i+1:]...)
 			} else {

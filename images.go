@@ -81,15 +81,45 @@ func takeDraw() string {
 	return fmt.Sprintf("\x1b[%d;%dH", r.row+1, r.col+1) + r.seq
 }
 
+// zoomMax is how far the viewer zooms in: past it a photo is a few blurred blocks.
+const zoomMax = 8
+
+// zoomRect is the part of an image with bounds b the viewer shows at a zoom (1 = all of it): 1/zoom of each
+// side around the point (cx, cy), given as fractions of the image, pushed back inside the image at the edges.
+func zoomRect(b image.Rectangle, zoom int, cx, cy float64) image.Rectangle {
+	w, h := max(b.Dx()/zoom, 1), max(b.Dy()/zoom, 1)
+	x := max(b.Min.X, min(b.Min.X+int(cx*float64(b.Dx()))-w/2, b.Max.X-w))
+	y := max(b.Min.Y, min(b.Min.Y+int(cy*float64(b.Dy()))-h/2, b.Max.Y-h))
+	return image.Rect(x, y, x+w, y+h)
+}
+
+// cropped is the part r of img, without copying when the image type can share its pixels (all decoders here).
+func cropped(img image.Image, r image.Rectangle) image.Image {
+	if s, ok := img.(interface {
+		SubImage(image.Rectangle) image.Image
+	}); ok {
+		return s.SubImage(r)
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
+	draw.Draw(dst, dst.Bounds(), img, r.Min, draw.Src)
+	return dst
+}
+
 // renderViewerImage draws an image for the full-screen viewer with the best protocol the terminal has.
 func renderViewerImage(path string, maxC, maxR int) (picture, error) {
-	if rawProto == "" || kitty {
-		return renderImage(path, maxC, maxR)
-	}
 	img, err := loadImage(path)
 	if err != nil {
 		return picture{}, err
 	}
+	return viewImage(img, maxC, maxR)
+}
+
+// viewImage is renderViewerImage of a picture already read (the viewer zooming into it).
+func viewImage(img image.Image, maxC, maxR int) (picture, error) {
+	if rawProto == "" || kitty {
+		return drawImage(img, maxC, maxR)
+	}
+	var err error
 	b := img.Bounds()
 	if b.Dx() < 1 || b.Dy() < 1 {
 		return picture{}, fmt.Errorf("ảnh rỗng")

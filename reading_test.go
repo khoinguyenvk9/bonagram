@@ -225,7 +225,6 @@ func TestClickQuoteJumpsToTheOriginal(t *testing.T) {
 		{id: 2, from: "An", sender: "u1", text: "đi chứ", at: now, replyTo: 1},
 		{id: 3, from: "An", sender: "u1", text: "ok", at: now.Add(time.Hour), replyTo: 50, quote: "Cường\x00chiều nay họp"},
 	}})
-	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	click := func(n int) tea.Cmd {
 		t.Helper()
 		m := a.m()
@@ -233,7 +232,7 @@ func TestClickQuoteJumpsToTheOriginal(t *testing.T) {
 			t.Fatalf("quote %d not drawn: %+v", n, m.quoteAt)
 		}
 		y := m.msgY() + m.quoteAt[n].row - m.vp.YOffset
-		return a.send(tea.MouseMsg{X: m.side + 10, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		return clickAt(a.send, m.side+10, y)
 	}
 
 	a.run(click(0)) // the original is loaded: selected at once
@@ -256,4 +255,128 @@ func TestClickQuoteJumpsToTheOriginal(t *testing.T) {
 	if !strings.Contains(a.m().toast, "tin gốc") {
 		t.Fatalf("a deleted original is explained: %q", a.m().toast)
 	}
+}
+
+// A drag over several messages marks and copies only what they say: not the names, times, ✓✓ or the blank
+// left of an own message (those were swept along, in the highlight and in the copy).
+func TestDragTakesOnlyMessageText(t *testing.T) {
+	a := newActionModel(t)
+	at := time.Date(2026, 12, 22, 15, 4, 0, 0, time.Local)
+	a.send(histMsg{mk: "u1", key: "u1", lines: []line{
+		{id: 1, from: "Đạt", sender: "u1", text: "dòng một", at: at},
+		{id: 2, from: "Tôi", sender: "u0", text: "của tôi", at: at, out: true},
+	}})
+	a.send(tea.KeyMsg{Type: tea.KeyEsc})
+	m := a.m()
+	first, last := -1, -1
+	for r, s := range m.rows {
+		switch p := ansi.Strip(s); {
+		case strings.Contains(p, "Đạt"):
+			first = r // the name row above the first text
+		case strings.Contains(p, "15:04"):
+			last = r // the time under the own message
+		}
+	}
+	if first < 0 || last <= first {
+		t.Fatalf("setup: rows %d..%d", first, last)
+	}
+	ev := func(r, x int, act tea.MouseAction) tea.MouseMsg {
+		return tea.MouseMsg{X: x, Y: m.msgY() + r - m.vp.YOffset, Button: tea.MouseButtonLeft, Action: act}
+	}
+	var got string
+	old := clipboard
+	clipboard = func(s string) { got = s }
+	defer func() { clipboard = old }()
+	a.send(ev(first, m.side+1, tea.MouseActionPress))
+	a.send(ev(last, m.w-1, tea.MouseActionMotion))
+	v := a.m().vp.View()
+	if n := strings.Count(v, "\x1b[7m"); n != 2 || !strings.Contains(v, "\x1b[7mdòng một\x1b[27m") || !strings.Contains(v, "\x1b[7mcủa tôi\x1b[27m") {
+		t.Fatalf("only the two texts should be marked (%d marks):\n%q", n, v)
+	}
+	a.run(a.send(ev(last, m.w-1, tea.MouseActionRelease)))
+	if got != "dòng một\ncủa tôi" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+// The title row of a code block (language, copy button) is not part of what a drag takes.
+func TestDragSkipsCodeBlockTitle(t *testing.T) {
+	a := newActionModel(t)
+	a.send(histMsg{mk: "u1", key: "u1", lines: []line{codeMsg(1, false, "x := 1")}})
+	m := a.m()
+	title, code := false, false
+	for r, s := range m.rows {
+		switch p := ansi.Strip(s); {
+		case strings.Contains(p, copyBtn):
+			title = m.rowSel[r] == cols{}
+		case strings.Contains(p, "x := 1"):
+			code = m.rowSel[r].x1 > m.rowSel[r].x0
+		}
+	}
+	if !title || !code {
+		t.Fatalf("title row left out: %v, code row markable: %v", title, code)
+	}
+}
+
+// Pressing the button to start a drag must not act on the message: it once highlighted it (leaving the input
+// box) and opened its photo before the drag had begun. Those belong to a click: press and release in place.
+func TestDragDoesNotClickTheMessage(t *testing.T) {
+	a := newActionModel(t)
+	photo := &tg.Message{ID: 1, Message: "chú thích dài", Media: &tg.MessageMediaPhoto{Photo: &tg.Photo{ID: 7, Sizes: []tg.PhotoSizeClass{&tg.PhotoSize{Type: "y", W: 9, H: 9}}}}}
+	a.send(histMsg{mk: "u1", key: "u1", lines: []line{{id: 1, from: "Đạt", sender: "u1", text: "chú thích dài", at: time.Now(), msg: photo}}})
+	a.send(tea.KeyMsg{Type: tea.KeyEsc})
+	m := a.m()
+	row := -1
+	for r, s := range m.rows {
+		if strings.Contains(ansi.Strip(s), "chú thích") {
+			row = r
+		}
+	}
+	ev := func(dx int, act tea.MouseAction) tea.MouseMsg {
+		return tea.MouseMsg{X: m.side + 1 + gutter + dx, Y: m.msgY() + row - m.vp.YOffset, Button: tea.MouseButtonLeft, Action: act}
+	}
+	old := clipboard
+	clipboard = func(string) {}
+	defer func() { clipboard = old }()
+
+	if cmd := a.send(ev(0, tea.MouseActionPress)); cmd != nil || a.m().browse {
+		t.Fatalf("a press alone acted: cmd %v, browse %v", cmd != nil, a.m().browse)
+	}
+	a.send(ev(3, tea.MouseActionMotion))
+	a.send(ev(3, tea.MouseActionRelease))
+	if m := a.m(); m.browse || m.note != "" {
+		t.Fatalf("a drag clicked the message: browse %v, note %q", m.browse, m.note)
+	}
+
+	a.send(ev(0, tea.MouseActionPress))
+	if cmd := a.send(ev(0, tea.MouseActionRelease)); cmd == nil || !a.m().browse {
+		t.Fatalf("a click should select the message and open its photo: cmd %v, browse %v", cmd != nil, a.m().browse)
+	}
+}
+
+// A drag over a code block copies the code as written (no column of padding), and leaves out file cards.
+func TestDragCopiesCodeAsWrittenAndSkipsCards(t *testing.T) {
+	a := newActionModel(t)
+	a.send(histMsg{mk: "u1", key: "u1", lines: []line{
+		codeMsg(1, false, "if x {\n    y()\n}"),
+		{id: 2, from: "Đạt", sender: "u1", text: "[file] a.pdf", at: time.Now(), msg: docMsg(2, "a.pdf", "application/pdf", 5)},
+	}})
+	a.send(tea.KeyMsg{Type: tea.KeyEsc})
+	m := a.m()
+	var got string
+	old := clipboard
+	clipboard = func(s string) { got = s }
+	defer func() { clipboard = old }()
+	a.send(tea.MouseMsg{X: m.side + 1, Y: m.msgY(), Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	a.send(tea.MouseMsg{X: m.w - 1, Y: m.msgY() + m.vp.Height - 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion})
+	a.run(a.send(tea.MouseMsg{X: m.w - 1, Y: m.msgY() + m.vp.Height - 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease}))
+	if got != "đoạn 1\nif x {\n    y()\n}" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+// clickAt is a press and a release in place, which is what the message view takes for a click.
+func clickAt(send func(tea.Msg) tea.Cmd, x, y int) tea.Cmd {
+	send(tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	return send(tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
 }
