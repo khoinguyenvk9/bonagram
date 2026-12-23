@@ -19,6 +19,7 @@ import (
 const (
 	page        = 40   // messages per request
 	maxChats    = 1000 // main folder
+	firstChats  = 100  // shown at start while the rest loads (one request)
 	maxArchived = 500
 )
 
@@ -236,6 +237,9 @@ func infoOf(d *tg.Document) docInfo {
 	return in
 }
 
+// kindLabel is the Vietnamese label of a document kind (infoOf), as the UI shows it.
+var kindLabel = map[string]string{"file": "tệp", "video": "video", "gif": "GIF", "audio": "âm thanh", "voice": "tin thoại", "sticker": "sticker"}
+
 // docTag describes a document in one line: what kind it is, its name or length, and its size.
 func docTag(d *tg.Document) string {
 	in := infoOf(d)
@@ -253,7 +257,7 @@ func docTag(d *tg.Document) string {
 	default:
 		detail = in.length
 	}
-	tag := "[" + in.kind + "]"
+	tag := "[" + kindLabel[in.kind] + "]"
 	if detail != "" {
 		tag += " " + detail
 	}
@@ -263,34 +267,34 @@ func docTag(d *tg.Document) string {
 	return clean(tag)
 }
 
-// mediaTag is the label shown for what a message carries: [photo], [file] name · size, [video] 0:34 · 5.1 MB...
+// mediaTag is the label shown for what a message carries: [ảnh], [tệp] name · size, [video] 0:34 · 5.1 MB...
 func mediaTag(m tg.MessageMediaClass) string {
 	switch v := m.(type) {
 	case nil, *tg.MessageMediaEmpty, *tg.MessageMediaWebPage: // a link preview adds nothing: the link is in the text
 		return ""
 	case *tg.MessageMediaPhoto:
-		return "[photo]"
+		return "[ảnh]"
 	case *tg.MessageMediaDocument:
 		if d, ok := v.Document.(*tg.Document); ok {
 			return docTag(d)
 		}
-		return "[file]"
+		return "[tệp]"
 	case *tg.MessageMediaGeo:
 		if g, ok := v.Geo.(*tg.GeoPoint); ok {
-			return fmt.Sprintf("[location] %.5f, %.5f", g.Lat, g.Long)
+			return fmt.Sprintf("[vị trí] %.5f, %.5f", g.Lat, g.Long)
 		}
 	case *tg.MessageMediaGeoLive:
 		if g, ok := v.Geo.(*tg.GeoPoint); ok {
-			return fmt.Sprintf("[live location] %.5f, %.5f", g.Lat, g.Long)
+			return fmt.Sprintf("[vị trí trực tiếp] %.5f, %.5f", g.Lat, g.Long)
 		}
 	case *tg.MessageMediaVenue:
-		return clean("[location] " + v.Title)
+		return clean("[vị trí] " + v.Title)
 	case *tg.MessageMediaContact:
-		return clean("[contact] " + strings.TrimSpace(v.FirstName+" "+v.LastName+" "+v.PhoneNumber))
+		return clean("[danh bạ] " + strings.TrimSpace(v.FirstName+" "+v.LastName+" "+v.PhoneNumber))
 	case *tg.MessageMediaPoll:
-		return clean("[poll] " + v.Poll.Question.Text)
+		return clean("[bình chọn] " + v.Poll.Question.Text)
 	}
-	return "[media]"
+	return "[đính kèm]"
 }
 
 // replyInfo reads the reply header: the message replied to (0 = none) and the forum topic (1 = General).
@@ -437,7 +441,9 @@ type chanTrack struct {
 // loadChats returns the main-folder chats, the set of archived chat keys (which stay hidden) and the
 // channels to register with the updates manager: it only follows channels it was told about, and
 // otherwise learns of one from its next update, after the message that matters was already missed.
-func loadChats(ctx context.Context, api *tg.Client) ([]chat, map[string]bool, []chanTrack, error) {
+// With quick set it reads only the first firstChats chats and skips forum topics and the Archive: what the
+// list shows at start while the whole of it loads (archived is then nil).
+func loadChats(ctx context.Context, api *tg.Client, quick bool) ([]chat, map[string]bool, []chanTrack, error) {
 	// FolderID(0) is "not set" for gotd, and then Telegram returns every dialog, archived ones included:
 	// each dialog says which folder it is in, so the archived ones are filtered out below.
 	it := query.GetDialogs(api).BatchSize(100).Iter()
@@ -445,7 +451,11 @@ func loadChats(ctx context.Context, api *tg.Client) ([]chat, map[string]bool, []
 	var out []chat
 	var tracks []chanTrack
 	now := int(time.Now().Unix())
-	for len(out) < maxChats && it.Next(ctx) {
+	limit := maxChats
+	if quick {
+		limit = firstChats
+	}
+	for len(out) < limit && it.Next(ctx) {
 		el := it.Value()
 		d, ok := el.Dialog.(*tg.Dialog)
 		if !ok {
@@ -486,6 +496,9 @@ func loadChats(ctx context.Context, api *tg.Client) ([]chat, map[string]bool, []
 		return nil, nil, nil, err
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].pinned && !out[j].pinned }) // pinned first, order kept
+	if quick {
+		return out, nil, nil, nil
+	}
 	loadForumTopics(ctx, api, out)
 	ai := query.GetDialogs(api).FolderID(1).BatchSize(100).Iter()
 	for n := 0; n < maxArchived && ai.Next(ctx); n++ { // best effort: only used to keep these chats hidden
@@ -517,7 +530,6 @@ func loadMessages(ctx context.Context, api *tg.Client, p tg.InputPeerClass, topi
 		it := query.Messages(api).GetHistory(p).OffsetID(offsetID).BatchSize(n).Iter()
 		err = collect(it.Next, func() (tg.NotEmptyMessage, peer.Entities) { v := it.Value(); return v.Msg, v.Entities }, it.Err)
 	}
-	fillQuotes(ctx, api, p, out)
 	// newest first from the server; show oldest first
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
@@ -624,6 +636,17 @@ func quoteText(from, text string) string { return from + "\x00" + cut(text, 60) 
 // themselves (older ones), so the reply can still show who and what it answers. Best effort: on any error
 // the reply is shown without it.
 func fillQuotes(ctx context.Context, api *tg.Client, p tg.InputPeerClass, ls []line) {
+	found := quotesFor(ctx, api, p, ls)
+	for i := range ls {
+		if q, ok := found[ls[i].replyTo]; ok {
+			ls[i].quote = q
+		}
+	}
+}
+
+// quotesFor fetches the messages replied to that are not among ls: replied-to id → quote ("" when gone).
+// Nil when none is missing or the request failed.
+func quotesFor(ctx context.Context, api *tg.Client, p tg.InputPeerClass, ls []line) map[int]string {
 	have := make(map[int]bool, len(ls))
 	for _, l := range ls {
 		have[l.id] = true
@@ -636,23 +659,22 @@ func fillQuotes(ctx context.Context, api *tg.Client, p tg.InputPeerClass, ls []l
 		}
 	}
 	if len(ids) == 0 {
-		return
+		return nil
 	}
 	res, err := getMessages(ctx, api, p, ids)
-	found := map[int]string{}
+	if err != nil {
+		return nil
+	}
+	found := make(map[int]string, len(ids))
+	for _, id := range ids {
+		found[id.(*tg.InputMessageID).ID] = ""
+	}
 	for _, t := range linesOf(res) {
 		if !t.event {
 			found[t.id] = quoteText(t.from, t.text)
 		}
 	}
-	if err != nil {
-		return
-	}
-	for i := range ls {
-		if ls[i].replyTo != 0 {
-			ls[i].quote = found[ls[i].replyTo]
-		}
-	}
+	return found
 }
 
 // getMessages reads messages of a chat by id.

@@ -92,7 +92,7 @@ func TestReactorsMenu(t *testing.T) {
 	if req, ok := a.rec.last(t).(*tg.MessagesGetMessageReactionsListRequest); !ok || req.ID != 9 {
 		t.Fatalf("request: %T", a.rec.last(t))
 	}
-	if got := menuLabels(m); got != "Tất cả · 3 ✓ | 👍 · 2 | ❤ · 1 |  | Khôi Nguyễn 👍 | Bạn 👍 | Hà ❤" {
+	if got := menuLabels(m); got != "Tất cả · 3 ✓ | 👍 · 2 | ❤\uFE0F · 1 |  | Khôi Nguyễn 👍 | Bạn 👍 | Hà ❤\uFE0F" {
 		t.Fatalf("menu: %q", got)
 	}
 	frameOK(t, *m)
@@ -104,7 +104,7 @@ func TestReactorsMenu(t *testing.T) {
 	}
 	// filter by ❤ (clean drops the variation selector), then open Hà's chat (not in the list yet: it joins it)
 	m.pickMenu(2)
-	if got := menuLabels(m); !strings.HasSuffix(got, "|  | Hà ❤") || !strings.Contains(got, "❤ · 1 ✓") {
+	if got := menuLabels(m); !strings.HasSuffix(got, "|  | Hà ❤\uFE0F") || !strings.Contains(got, "❤\uFE0F · 1 ✓") {
 		t.Fatalf("filtered: %q", got)
 	}
 	a.set(m)

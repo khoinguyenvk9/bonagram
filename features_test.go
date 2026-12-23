@@ -249,7 +249,7 @@ func TestFolders(t *testing.T) {
 		}
 	}
 
-	// in the app: tabs over the list, a click or Ctrl+L switches, a search looks everywhere
+	// in the app: tabs over the list, a click or Ctrl+Shift+↓ switches, a search looks everywhere
 	a := newActionModel(t)
 	a.send(tea.KeyMsg{Type: tea.KeyEsc})
 	a.send(foldersMsg{list: []folder{{title: "Tất cả", all: true}, {title: "Bạn bè", include: map[string]bool{"u3": true}, exclude: map[string]bool{}}}})
@@ -272,9 +272,9 @@ func TestFolders(t *testing.T) {
 	}
 	m.search.SetValue("")
 	a.set(m)
-	a.send(tea.KeyMsg{Type: tea.KeyCtrlL})
+	a.send(tea.KeyMsg{Type: tea.KeyCtrlShiftDown})
 	if a.m().folder != 0 || len(a.m().visible()) != 2 {
-		t.Fatal("Ctrl+L goes round to Tất cả")
+		t.Fatal("Ctrl+Shift+↓ goes round to Tất cả")
 	}
 	if cmd := a.send(foldersChanged{}); cmd == nil {
 		t.Fatal("a change elsewhere reads the folders again")
@@ -299,7 +299,7 @@ func TestFolderTabsFollowUnread(t *testing.T) {
 	}
 }
 
-// More folders than fit: arrows show what is hidden, the wheel and the arrows scroll the row, Ctrl+L and a
+// More folders than fit: arrows show what is hidden, the wheel and the arrows scroll the row, Ctrl+Shift+↓ and a
 // wider list keep the folder shown in view.
 func TestFolderTabsScroll(t *testing.T) {
 	a := newActionModel(t)
@@ -343,9 +343,9 @@ func TestFolderTabsScroll(t *testing.T) {
 	if a.m().tabOff != end-1 || a.m().folder != 0 {
 		t.Fatalf("click on ‹: off=%d folder=%d", a.m().tabOff, a.m().folder)
 	}
-	// Ctrl+L round to the first folder brings it back into view, and on to the last one
+	// Ctrl+Shift+↓ round to the first folder brings it back into view, and on to the last one
 	for i := 0; i < len(list); i++ {
-		a.send(tea.KeyMsg{Type: tea.KeyCtrlL})
+		a.send(tea.KeyMsg{Type: tea.KeyCtrlShiftDown})
 		if m := a.m(); !m.tabShown(m.folder) {
 			t.Fatalf("folder %d (%s) is not in view: %q", m.folder, m.folders[m.folder].title, tabs())
 		}

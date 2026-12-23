@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -263,8 +264,14 @@ func (j *journal) orig(key string, l line) (string, bool) {
 		return "", false
 	}
 	r, ok := j.read(e)
-	return r.X, ok && r.X != l.text
+	return r.X, ok && r.X != l.text && oldLabels.Replace(r.X) != l.text
 }
+
+// oldLabels turns the English media labels of records written before they were translated into the
+// current ones, so a media message is not taken for an edited one.
+// shortcut: compares whole texts only, can go once no record older than the change is left (BONAGRAM_KEEP days).
+var oldLabels = strings.NewReplacer("[photo]", "[ảnh]", "[file]", "[tệp]", "[voice]", "[tin thoại]", "[audio]", "[âm thanh]",
+	"[live location]", "[vị trí trực tiếp]", "[location]", "[vị trí]", "[contact]", "[danh bạ]", "[poll]", "[bình chọn]", "[media]", "[đính kèm]")
 
 // canKeep: the message is recorded and not kept yet.
 func (j *journal) canKeep(key string, id int) bool {

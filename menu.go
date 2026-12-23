@@ -486,7 +486,7 @@ func (m *model) overlayMenu(rows []string) {
 			if mn.sel == -1 && i == mn.rsel {
 				bg = cBorder
 			}
-			b.WriteString(paint(" "+e, reactSlot, cFg, bg))
+			b.WriteString(paint(" "+emo(e), reactSlot, cFg, bg))
 		}
 		box = append(box, paint(b.String(), w, cFg, cBoost), line)
 	}

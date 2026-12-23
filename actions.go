@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
@@ -23,6 +24,16 @@ import (
 // quickReactions are the emoji offered by the "r" key (1..7). Chats can restrict which ones they accept;
 // the server's refusal is shown as an error.
 var quickReactions = []string{"👍", "👎", "❤", "🔥", "🎉", "😁", "😢"}
+
+// emo is reaction e as drawn. A lone symbol such as ❤ is drawn small and in the text colour unless
+// U+FE0F asks for the emoji form, which clean() strips (and Telegram's own reaction names leave out); so
+// it is added back for drawing only, never in what is compared or sent.
+func emo(e string) string {
+	if r, n := utf8.DecodeRuneInString(e); n == len(e) && r < 0x1F000 {
+		return e + "\uFE0F"
+	}
+	return e
+}
 
 // errText is an error as the user should read it: Telegram's own code (REACTION_INVALID, MESSAGE_ID_INVALID...)
 // without the library's wrapping.
@@ -198,11 +209,10 @@ func webURL(s string) (string, bool) {
 }
 
 // linkEnt is a link of a message: the words it covers (UTF-16 units [off, end), only when they lie inside the
-// text), its address, and whether the words hide that address (a "text link" rather than the address itself).
+// text) and its address.
 type linkEnt struct {
 	off, end int
 	url      string
-	hidden   bool
 }
 
 // linkEntities lists the http(s) links of a message in entity order.
@@ -222,7 +232,7 @@ func linkEntities(m *tg.Message) []linkEnt {
 				l.off, l.end = v.Offset, v.Offset+v.Length
 			}
 		case *tg.MessageEntityTextURL:
-			raw, l.hidden = v.URL, true
+			raw = v.URL
 			if v.Offset >= 0 && v.Length > 0 && v.Offset+v.Length <= len(u) {
 				l.off, l.end = v.Offset, v.Offset+v.Length
 			}

@@ -149,7 +149,7 @@ func (m *model) actionKey(s string, l line) (tea.Cmd, bool) {
 		m.react = &cp
 		var b strings.Builder
 		for i, e := range quickReactions {
-			b.WriteString(strconv.Itoa(i+1) + e + "  ")
+			b.WriteString(strconv.Itoa(i+1) + emo(e) + "  ")
 		}
 		m.setPrompt("Reaction: " + b.String() + "· bấm lại reaction đã thả để bỏ")
 	case "f":

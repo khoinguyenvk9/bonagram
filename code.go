@@ -93,8 +93,8 @@ const linkEnd = osc8 + ";\x1b\\"
 
 // inline is the text of a message between UTF-16 offsets from and to, with its entities drawn: bold, italic,
 // underline, strike, spoiler (dimmed), inline code, links (blue, an OSC 8 hyperlink, underlined while the mouse
-// is over the address hot), and mentions and hashtags in the link colour. The address of a hidden link is written
-// after its words ("docs (https://...)"), because a terminal cannot show a link behind a word.
+// is over the address hot), and mentions and hashtags in the link colour. The address of a link behind words is
+// not written after them (it cost a row per link): the title bar shows it while the mouse is over it (toastBox).
 func inline(m *tg.Message, from, to int, hot string) string {
 	u := utf16.Encode([]rune(m.Message))
 	from, to = max(from, 0), min(to, len(u))
@@ -180,9 +180,6 @@ func inline(m *tg.Message, from, to int, hot string) string {
 		if link != cur {
 			if cur != nil {
 				b.WriteString(linkEnd)
-				if cur.hidden && cur.end <= a {
-					b.WriteString(fg(cMuted).Render(" (" + clean(cur.url) + ")"))
-				}
 			}
 			if link != nil {
 				b.WriteString(linkSeq("b"+strconv.Itoa(m.ID)+"_"+strconv.Itoa(linkN), clean(link.url)))
@@ -198,9 +195,6 @@ func inline(m *tg.Message, from, to int, hot string) string {
 	}
 	if cur != nil {
 		b.WriteString(linkEnd)
-		if cur.hidden && cur.end <= to {
-			b.WriteString(fg(cMuted).Render(" (" + clean(cur.url) + ")"))
-		}
 	}
 	return b.String()
 }
