@@ -7,10 +7,12 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gotd/td/tg"
@@ -18,7 +20,6 @@ import (
 
 const (
 	mentionLimit = 20                     // members asked for in one search
-	mentionShow  = 5                      // names shown at once in the bar
 	mentionPause = 150 * time.Millisecond // typing pause before asking the server
 )
 
@@ -125,11 +126,7 @@ func mentionToken(val string, pos int) (start int, q string, ok bool) {
 }
 
 func (m *model) mentionOff() {
-	if m.mactive || len(m.mc) > 0 {
-		m.mactive, m.mc = false, nil
-		m.layout()
-		m.render()
-	}
+	m.mactive, m.mc = false, nil
 }
 
 // mentionCheck runs after the input changed: starts, updates or ends the suggestions.
@@ -157,12 +154,15 @@ func (m *model) mentionCheck() tea.Cmd {
 }
 
 func (m *model) setCandidates(us []member) {
-	had := len(m.mc) > 0
 	m.mc, m.msel = us, 0
-	if had != (len(us) > 0) {
-		m.layout()
+	if m.known == nil {
+		m.known = map[string]bool{}
 	}
-	m.render()
+	for _, u := range us {
+		if u.username != "" {
+			m.known[strings.ToLower(u.username)] = true
+		}
+	}
 }
 
 func (m *model) onMentionTick(t mentionTick) tea.Cmd {
@@ -218,7 +218,6 @@ func (m *model) mentionKey(s string) bool {
 	default:
 		return false
 	}
-	m.render()
 	return true
 }
 
@@ -236,16 +235,20 @@ func (m *model) pickMention(u member) {
 	n := len([]rune(out))
 	m.in.SetValue(out + string(rs[pos:]))
 	m.in.SetCursor(n)
-	m.mactive, m.mc = false, nil
-	m.layout()
-	m.render()
+	m.mentionOff()
 }
 
-// mentionEnts turns the picked members without a username into mention entities of text.
-func (m *model) mentionEnts(text string) []tg.MessageEntityClass {
-	var out []tg.MessageEntityClass
+// tag is a name in a text: its place, in bytes.
+type tag struct {
+	from, to int
+	who      member
+}
+
+// pendTags finds the picked members without a username in text, each once, in the order they were picked.
+func pendTags(text string, pend []member) []tag {
+	var out []tag
 	from := 0
-	for _, u := range m.pend {
+	for _, u := range pend {
 		tok := "@" + u.name
 		i := strings.Index(text[from:], tok)
 		if i < 0 {
@@ -253,32 +256,49 @@ func (m *model) mentionEnts(text string) []tg.MessageEntityClass {
 		}
 		i += from
 		from = i + len(tok)
+		out = append(out, tag{i, from, u})
+	}
+	return out
+}
+
+// mentionEnts turns the picked members without a username into mention entities of text.
+func (m *model) mentionEnts(text string) []tg.MessageEntityClass {
+	var out []tg.MessageEntityClass
+	for _, t := range pendTags(text, m.pend) {
 		out = append(out, &tg.InputMessageEntityMentionName{
-			Offset: len(utf16.Encode([]rune(text[:i]))), Length: len(utf16.Encode([]rune(tok))),
-			UserID: &tg.InputUser{UserID: u.id, AccessHash: u.hash},
+			Offset: len(utf16.Encode([]rune(text[:t.from]))), Length: len(utf16.Encode([]rune(text[t.from:t.to]))),
+			UserID: &tg.InputUser{UserID: t.who.id, AccessHash: t.who.hash},
 		})
 	}
 	m.pend = nil
 	return out
 }
 
-// mentionBar is the row above the input while suggestions are open: a window of names with the choice marked.
-func mentionBar(us []member, sel int) string {
-	from := max(0, min(sel-2, len(us)-mentionShow))
-	var b strings.Builder
-	b.WriteString("@ ")
-	for i := from; i < min(from+mentionShow, len(us)); i++ {
-		name := us[i].name
-		if us[i].username != "" {
-			name += " (@" + us[i].username + ")"
-		}
-		if i == sel {
-			name = "▸" + name + "◂"
-		}
-		if i > from {
-			b.WriteString(" · ")
-		}
-		b.WriteString(name)
+// tagged are the names in the box that reach somebody, as [from, to) in runes, for the box to colour: members
+// picked without a username, and usernames that were among the suggestions of this run.
+func (m *model) tagged() [][2]int {
+	if !slices.Contains(m.in.val, '@') {
+		return nil
 	}
-	return b.String() + "   (↑↓ chọn · Tab/Enter chèn · Esc đóng)"
+	var out [][2]int
+	text := m.in.Value()
+	for _, t := range pendTags(text, m.pend) {
+		from := utf8.RuneCountInString(text[:t.from])
+		out = append(out, [2]int{from, from + utf8.RuneCountInString(text[t.from:t.to])})
+	}
+	word := func(r rune) bool { return r == '_' || r < utf8.RuneSelf && (unicode.IsLetter(r) || unicode.IsDigit(r)) }
+	for i, r := range m.in.val {
+		if r != '@' || i > 0 && !unicode.IsSpace(m.in.val[i-1]) {
+			continue
+		}
+		end := i + 1
+		for end < len(m.in.val) && word(m.in.val[end]) {
+			end++
+		}
+		if m.known[strings.ToLower(string(m.in.val[i+1:end]))] {
+			out = append(out, [2]int{i, end})
+		}
+	}
+	slices.SortFunc(out, func(a, b [2]int) int { return a[0] - b[0] })
+	return out
 }

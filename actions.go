@@ -63,16 +63,10 @@ func randID() (int64, error) {
 
 // sentID digs the id of the message just sent out of the server's answer.
 func sentID(u tg.UpdatesClass) int {
-	var ups []tg.UpdateClass
-	switch v := u.(type) {
-	case *tg.UpdateShortSentMessage:
+	if v, ok := u.(*tg.UpdateShortSentMessage); ok {
 		return v.ID
-	case *tg.Updates:
-		ups = v.Updates
-	case *tg.UpdatesCombined:
-		ups = v.Updates
 	}
-	for _, x := range ups {
+	for _, x := range updatesIn(u) {
 		if m, ok := x.(*tg.UpdateMessageID); ok {
 			return m.ID
 		}
@@ -103,6 +97,17 @@ func deleteMsg(ctx context.Context, api *tg.Client, p tg.InputPeerClass, id int)
 	return err
 }
 
+// updatesIn are the updates in the answer to a request.
+func updatesIn(u tg.UpdatesClass) []tg.UpdateClass {
+	switch v := u.(type) {
+	case *tg.Updates:
+		return v.Updates
+	case *tg.UpdatesCombined:
+		return v.Updates
+	}
+	return nil
+}
+
 // sendReaction puts emoji on a message; an empty emoji takes your reaction back. The server does not announce
 // the result of our own reaction as an update, so the new reactions are read out of its answer (ok=false when
 // it carried none).
@@ -115,14 +120,7 @@ func sendReaction(ctx context.Context, api *tg.Client, p tg.InputPeerClass, id i
 	if err != nil {
 		return nil, false, err
 	}
-	var ups []tg.UpdateClass
-	switch v := u.(type) {
-	case *tg.Updates:
-		ups = v.Updates
-	case *tg.UpdatesCombined:
-		ups = v.Updates
-	}
-	for _, x := range ups {
+	for _, x := range updatesIn(u) {
 		if r, is := x.(*tg.UpdateMessageReactions); is && r.MsgID == id {
 			return toReactions(r.Reactions), true, nil
 		}

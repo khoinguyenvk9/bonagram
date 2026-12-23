@@ -135,6 +135,9 @@ func (m *model) endSel(e tea.MouseMsg) tea.Cmd {
 			if addr, ok := strings.CutPrefix(l.url, botURL); ok {
 				return m.pressBot(addr)
 			}
+			if addr, ok := strings.CutPrefix(l.url, pollURL); ok {
+				return m.vote(addr)
+			}
 			return openLinkCmd(l.url)
 		}
 		if r == m.txt.r0 && c == m.txt.c0 {
@@ -179,6 +182,8 @@ func (m *model) hoverAt(e tea.MouseMsg) {
 		if l := m.linkAt(r, c); l != nil {
 			url = l.url
 		}
+	} else if e.X > m.side {
+		url = m.kbAt(e.X, e.Y)
 	}
 	if url != m.hover {
 		m.hover = url

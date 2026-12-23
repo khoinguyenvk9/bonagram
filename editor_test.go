@@ -160,8 +160,8 @@ func TestEmojiSuggestions(t *testing.T) {
 		a.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
 	m := a.m()
-	if len(m.ec) == 0 || m.ec[0].e != "😂" || !strings.Contains(m.barText(), "😂") {
-		t.Fatalf("':ha' suggests 😂: %v bar=%q", m.ec, m.barText())
+	if len(m.ec) == 0 || m.ec[0].e != "😂" || screenRow(m, "😂") < 0 {
+		t.Fatalf("':ha' suggests 😂: %v\n%s", m.ec, plainView(m))
 	}
 	frameOK(t, *m)
 	a.send(tea.KeyMsg{Type: tea.KeyTab})

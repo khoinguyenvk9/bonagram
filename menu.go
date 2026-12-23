@@ -80,7 +80,11 @@ func (m *model) menuFor(l line) []menuItem {
 	if _, p := photoOf(l.msg); p {
 		it = append(it, menuItem{icon: icImage, label: "Xem ảnh", hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }}, savePhotoItem(l))
 	} else if d, ok := docOf(l.msg); ok {
-		it = append(it, menuItem{icon: icDownload, label: "Tải tệp · " + humanSize(d.Size), hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
+		does := "Tải tệp · " + humanSize(d.Size)
+		if infoOf(d).voice {
+			does = "Nghe tin thoại"
+		}
+		it = append(it, menuItem{icon: icDownload, label: does, hint: "Enter", run: func(m *model) tea.Cmd { return m.mediaCmd(l) }})
 	}
 	copyLabel := "Chép tin"
 	if len(l.segs) > 0 {
@@ -92,6 +96,9 @@ func (m *model) menuFor(l line) []menuItem {
 	}
 	if bi := m.botItem(l); bi != nil {
 		it = append(it, *bi)
+	}
+	if pi := m.pollItem(l); pi != nil {
+		it = append(it, *pi)
 	}
 	if len(linksOf(l.msg)) > 0 {
 		it = append(it, menuItem{icon: icOpen, label: "Mở link", hint: "O", run: key("o")}, menuItem{icon: icLink, label: "Chép link", hint: "L", run: key("l")})

@@ -426,12 +426,56 @@ func run(ctx context.Context) error {
 		return nil
 	})
 
+	d.OnMessagePoll(func(_ context.Context, _ tg.Entities, u *tg.UpdateMessagePoll) error {
+		push(toPollMsg(u))
+		return nil
+	})
+	// what other devices change about the chats themselves (sync.go)
+	d.OnNotifySettings(func(_ context.Context, _ tg.Entities, u *tg.UpdateNotifySettings) error {
+		if p, ok := u.Peer.(*tg.NotifyPeer); ok {
+			push(muteMsg{key: peerKey(p.Peer), until: u.NotifySettings.MuteUntil})
+		}
+		return nil
+	})
+	d.OnDialogPinned(func(_ context.Context, _ tg.Entities, u *tg.UpdateDialogPinned) error {
+		if ks := dialogKeys([]tg.DialogPeerClass{u.Peer}); len(ks) == 1 && u.FolderID == mainFolder {
+			push(pinMoveMsg{key: ks[0], pinned: u.Pinned})
+		}
+		return nil
+	})
+	d.OnPinnedDialogs(func(_ context.Context, _ tg.Entities, u *tg.UpdatePinnedDialogs) error {
+		if u.FolderID == mainFolder {
+			push(pinOrderMsg{order: dialogKeys(u.Order), unknown: len(u.Order) == 0})
+		}
+		return nil
+	})
+	d.OnFolderPeers(func(_ context.Context, _ tg.Entities, u *tg.UpdateFolderPeers) error {
+		ev := folderMoveMsg{}
+		for _, p := range u.FolderPeers {
+			ev[peerKey(p.Peer)] = p.FolderID
+		}
+		push(ev)
+		return nil
+	})
+
 	// the manager fetches what was missed after a gap or a reconnect and hands updates to the dispatcher in order
-	gaps := updates.New(updates.Config{Handler: d})
+	gaps := updates.New(updates.Config{
+		Handler: d,
+		// it could not fetch all of it (a long sleep, a busy group): the app reads those chats again (onGap)
+		OnChannelTooLong: func(id int64) { push(gapMsg{key: peerKey(&tg.PeerChannel{ChannelID: id})}) },
+		OnTooLong:        func() { push(gapMsg{}) },
+	})
+	conn := &connState{}
 	opts := telegram.Options{
 		SessionStorage: &telegram.FileSessionStorage{Path: filepath.Join(configDir(), "session.json")},
 		UpdateHandler:  gaps,
 		RequestTimeout: replyWithin,
+		PingInterval:   pingEvery,
+		PingTimeout:    pingWait,
+		OnConnectionState: func(s telegram.ConnectionState) { // must not block
+			conn.set(s == telegram.ConnectionStateReady, time.Now())
+			go push(connMsg{})
+		},
 	}
 	if loadConfig().ghost {
 		opts.Middlewares = []telegram.Middleware{offlineAfter(time.Second)}
@@ -463,6 +507,9 @@ func run(ctx context.Context) error {
 			mdl.help = true // the very first launch opens the guide; F1 brings it back
 			_ = os.WriteFile(marker, nil, 0o600)
 		}
+		mdl.conn = conn
+		drafts := filepath.Join(configDir(), draftsFile)
+		mdl.drafts = loadDrafts(drafts)
 		mdl.selfKey = "u" + strconv.FormatInt(self.ID, 10)
 		if mdl.jr, err = openJournal(configDir(), cfg.keepDays, time.Now); err != nil {
 			mdl.err = "không mở được nhật ký tin nhắn: " + err.Error()
@@ -491,8 +538,13 @@ func run(ctx context.Context) error {
 			tea.WithReportFocus(), tea.WithContext(ctx))
 		done := make(chan error, 1)
 		go func() {
-			_, err := p.Run()
+			last, err := p.Run()
 			dropAllImages()
+			if m, ok := last.(model); ok {
+				if err := m.saveDrafts(drafts); err != nil {
+					fmt.Fprintln(os.Stderr, "bonagram: không lưu được bản nháp:", err)
+				}
+			}
 			cancel() // the UI ended: stop the updates manager too
 			done <- err
 		}()

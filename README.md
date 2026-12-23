@@ -68,7 +68,7 @@ Written in Go with [gotd/td](https://github.com/gotd/td) (the Telegram connectio
 
 ## ✨ Highlights
 
-- **Messages arrive at once:** a bell, a small notice in the app, a desktop notification when the tab is not focused, `(3) bonagram` in the tab title. Reactions to your messages are announced the same way ("Lan thả ❤ vào: …"), once each. Muted chats stay quiet. Messages missed while offline are fetched again.
+- **Messages arrive at once:** a bell, a small notice in the app, a desktop notification when the tab is not focused, `(3) bonagram` in the tab title. Reactions to your messages are announced the same way ("Lan thả ❤ vào: …"), once each. Muted chats stay quiet, except when somebody mentions you or answers you. Messages missed while offline are fetched again.
 - **Messaging like the official app:** reply, edit, delete, forward, react, pin, `@mentions`, send photos and files (several at once, with a caption), send a location.
 - **Multi-line message box:** `**bold**` `__italic__` `` `code` `` formatting, emoji suggestions after `:`, undo, Vietnamese input methods (Telex/VNI).
 - **Right-click menus:** on a message (one-click reactions, reply, pin, delete…) and on a chat (pin, mute, delete).
@@ -197,6 +197,7 @@ Settings and the session live in `~/.config/bonagram/`:
 | `env` | `api_id`, `api_hash` and options (see [Configuration](#-configuration)) |
 | `session.json` | The session: **full access to your account**, keep it private |
 | `width` | Width of the chat list; `8` means folded |
+| `drafts.json` | Unsent text per chat, written when the app quits |
 | `help-seen` | Marks that the guide was shown once (delete it to see it again) |
 
 ## 💬 Using bonagram
@@ -207,7 +208,7 @@ Settings and the session live in `~/.config/bonagram/`:
 
 - **Open a chat:** click it, or `Ctrl+N` / `Ctrl+P` for the next / previous one, `Ctrl+G` for the next chat with unread messages.
 - **Folders:** your Telegram chat folders are tabs right above the list, with the number of unread chats; click one or press `Ctrl+Shift+↓` / `Ctrl+Shift+↑` for the next / previous. When they do not all fit, `‹` / `›` mark the hidden ones: click an arrow or turn the wheel over the tabs to scroll them. A search looks through every chat whatever the folder. Folders changed on another device follow at once.
-- **In each row:** `✓` / `✓✓` beside the time when the newest message is yours (sent / read); *đang soạn tin…* (typing) in place of the last message while someone types, or what they do (recording audio, sending a photo…).
+- **In each row:** `✓` / `✓✓` beside the time when the newest message is yours (sent / read), `◷` while it is still on its way; `@` before the unread count when a message in there mentions or answers you; *đang soạn tin…* (typing) in place of the last message while someone types, or what they do (recording audio, sending a photo…).
 - **Above the messages:** a person's online status next to their name (*đang hoạt động* = online now, *hoạt động 5 phút trước*…), or who is typing; in a forum group only the open topic's typing. Others do not see you typing (see *Read state* below).
 - **Search chats:** `Ctrl+K` or click the search field. No need to type accents (`dat` finds `Đạt`); usernames match too. From 3 letters on, people, groups and channels **on Telegram** (by name or `@username`) are listed under the matches, marked *tìm trên Telegram* (found on Telegram): pick one to open it as a new chat and message someone who is not in your list yet.
 - **Right-click a chat:**
@@ -218,11 +219,11 @@ Settings and the session live in `~/.config/bonagram/`:
   - **Rời nhóm** (leave, groups and channels). Saved Messages cannot be deleted from here.
 - **Forum groups:** each topic is a tab with its own unread count; `Ctrl+T` / `Ctrl+Y` change topic.
 - **Width:** drag the divider between the list and the messages (remembered). Drag it all the way left and the list **folds into a column of initials**, like Telegram: one coloured tile per chat, the unread count beside it, the name on hover; drag it back out to unfold. A window too narrow for the list (under 76 columns at the default width) folds it by itself; `Ctrl+K` opens the full list until a chat is picked.
-- Pinned chats stay on top; archived chats are hidden, like in Telegram.
+- Pinned chats stay on top; archived chats are hidden, like in Telegram. One comes back into the list when a new message arrives in it (unless it is muted and does not mention you), and `Ctrl+K` finds them by name.
 
 ### Reading
 
-- **Your messages** sit in a warm block on the right with `✓` (sent) or `✓✓` (read; in groups, once anyone has read it). Each day starts with a `─── Hôm nay ───` (today) line.
+- **Your messages** sit in a warm block on the right with `◷` (on its way), `✓` (sent) or `✓✓` (read; in groups, once anyone has read it). Each day starts with a `─── Hôm nay ───` (today) line.
 - **Replies** show a quote `│ Name  text` above them. **Click the quote** to jump to the message it answers (highlighted; an older one is loaded with the messages around it, `Esc` goes back to the latest).
 - **Pinned messages:** the *Ghim* (pinned) row at the top shows the newest pin (`Ghim 1/3` when there are several). Click it to jump to that message; click again for the older pins.
 - **Search a chat:** `Ctrl+F` opens a search field in the chat header (the message box keeps its draft), type, `⏎`; matches are highlighted (case and accents ignored); `↑` `↓` pick a result, `⏎` opens the messages around it, `Esc` closes. Up to 50 results, newest first.
@@ -237,10 +238,10 @@ Settings and the session live in `~/.config/bonagram/`:
 - **Send:** type and press `⏎`. **New line:** `⌥⏎` (Alt+Enter) or `Ctrl+J`. The box grows up to 6 rows, then scrolls; pasted text keeps its lines. Most terminals send `Shift+Enter` as plain `Enter`; set yours to send it as `Alt+Enter` (possible in iTerm2, Ghostty, Kitty) and `Shift+Enter` makes a new line too.
 - **Notices and errors:** the box at the right of the title row shows notices for a few seconds, progress, and errors. An error stays until `Esc` or your next action, but a newer notice shows over it; a long one continues on the row below. Errors from Telegram are said in Vietnamese where the app knows them (*Telegram bắt chờ 30 giây* = wait 30 s, *Telegram không trả lời* = no answer in time).
 - **A message that could not be sent** comes back into the message box as you typed it, so `⏎` tries again; if you were already writing something else it stays in the chat marked *chưa gửi được* (not sent).
-- **Bots:** the buttons under a bot's message are drawn under it and work with a click (or right-click › *Nút của bot*, the bot's buttons, without a mouse): a button that asks the bot shows its answer as a notice or, when the bot sends an alert, in a box that `Esc` closes; a link button opens the address, which the title row shows while the mouse is over it; a copy button copies. A second click is ignored until the bot has answered. The keyboard a bot offers instead of typing is drawn under the last message: a click sends that button's text. Typing `/` in a chat with a bot, or in a group, suggests the bots' commands (`↑` `↓` choose, `Tab`/`⏎` writes the command, `⏎` on a command typed in full sends it). Buttons that need the Telegram app (mini apps, games, payments, sharing your phone number or location) only say so.
+- **Bots:** the buttons under a bot's message are drawn under it as outlined buttons (the one under the mouse turns amber) and work with a click (or right-click › *Nút của bot*, the bot's buttons, without a mouse): a button that asks the bot shows its answer as a notice or, when the bot sends an alert, in a box that `Esc` closes; a link button opens the address, which the title row shows while the mouse is over it; a copy button copies. A second click is ignored until the bot has answered. The keyboard a bot offers instead of typing stays right above the message box: a click sends that button's text, a click on its title (*Bàn phím của bot*, the bot's keyboard) folds it, and the wheel scrolls one too long for the window. Typing `/` in a chat with a bot, or in a group, suggests the bots' commands in a list above the box (`↑` `↓` choose, `Tab`/`⏎` or a click writes the command, `⏎` on a command typed in full sends it). Buttons that need the Telegram app (mini apps, games, payments, sharing your phone number or location) only say so.
 - **Reply:** `Ctrl+R` (newest message), or select a message and press `⏎`, or right-click › *Trả lời* (reply). `Esc` cancels.
 - **Emoji:** type `:` at the start of a word and 2+ letters (`:haha`, `:camon`, `:tim`, `:like`, `:pho`): `←` `→` pick, `Tab` or `⏎` insert. Names are English and accent-free Vietnamese.
-- **Mentions:** in a group, type `@` at the start of a word to list members; `↑` `↓` pick, `Tab` or `⏎` insert. Members without a username are still notified. Some large groups hide their member list; the app then says it cannot read it.
+- **Mentions:** in a group, type `@` at the start of a word to list members above the message box; `↑` `↓` or the mouse pick, `Tab`, `⏎` or a click insert. In the box a tagged name turns amber: that person will be notified, also without a username. Some large groups hide their member list; the app then says it cannot read it.
 - **Formatting** (typed marks, like Telegram):
 
   | Type | Result |
@@ -261,7 +262,7 @@ Settings and the session live in `~/.config/bonagram/`:
 
   A jpg/png under 10 MB goes as a photo; an mp4/mov/m4v goes as a video that plays inside Telegram (duration and frame size read from the file, a cover picture when `ffmpeg` is installed); anything else as a file. Photos and videos share albums. Several files go as albums of up to 10, the caption on the first. While replying, they are sent as the reply. While a send runs, the title bar shows how far it got (percent and MB); a file over Telegram's limit (2000 MB, 4000 MB with Premium) is refused before anything is uploaded. `Ctrl+X` stops a send in progress (files of an earlier album of the same send stay sent). On Linux the dialog needs `zenity` or `kdialog`.
 - **Send a location:** `/position 10.7769, 106.7009` (or `/vitri`), or paste a Google Maps link with coordinates.
-- **Drafts:** unsent text is kept per chat and topic when you switch away; quitting the app drops it.
+- **Drafts:** unsent text is kept per chat and topic when you switch away and when the app quits (in `~/.config/bonagram/drafts.json`, on this machine only).
 
 ### Working with a message
 
@@ -310,7 +311,9 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 
 **Locations** show as one line with a *Mở bản đồ ↗* (open map) link to Google Maps.
 
-**Voice messages:** `⏎` downloads one and opens it in the system app; QuickTime on macOS usually cannot play its `.ogg` format.
+**Voice messages:** `⏎` or a click plays one while you go on using the app; `Ctrl+X`, closing the chat or playing another one stops it. The player is [mpv](https://mpv.io), macOS's own `afplay` (it needs a recent macOS for this format) or `ffplay` (part of ffmpeg), whichever is installed and can play it; with none of them the system app opens the file.
+
+**Polls:** the options are drawn under the question; a click votes at once, a click on your choice takes it back (or right-click › *Bỏ phiếu*, vote, without a mouse). The percentages show once you have voted or the poll is closed, and follow the votes of others. The row under the options says whether others see your vote (*công khai*, public) or not (*ẩn danh*, anonymous) and whether several choices are allowed (*chọn nhiều*). An answered quiz cannot be changed. Creating polls is not supported.
 
 ## ⚡ Keys and mouse
 
@@ -341,10 +344,10 @@ Only Kitty and Ghostty were tried for real; the other rows follow each terminal'
 | `Ctrl+R` | Reply to the newest message |
 | `Ctrl+O` | Pick files to send |
 | `Ctrl+V` | Attach the picture on the clipboard |
-| `Ctrl+X` | Stop the file send or download in progress |
+| `Ctrl+X` | Stop the file send or download in progress, or the voice message being played |
 | `↑` `↓`, `Home` `End`, `Alt+←` `Alt+→` | Move in the message box |
 | `Ctrl+Z` / `Ctrl+W` / `Ctrl+U` | Undo / delete a word / delete to the line start |
-| `:name` / `@name` | Emoji / mention suggestions |
+| `:name` / `@name` | Emoji / mention suggestions: `↑` `↓` choose, `Tab`/`⏎` or a click insert, `Esc` closes |
 | `/` | A bot's commands (in its chat or in a group) |
 | `Esc` | Cancel a reply, an edit, the picked files; put an error away. With nothing left to cancel, `Esc` closes the open chat: the pane asks to choose a chat again, so its messages are off the screen (the draft is kept) |
 
@@ -445,8 +448,9 @@ set -g mouse on
 |---|---|
 | `API_ID_INVALID` | Wrong `api_id`/`api_hash`: fix them in `~/.config/bonagram/env` or delete the file to enter them again |
 | Stuck connecting | Check the network and VPN. No proxy support yet |
+| *● Mất kết nối, đang nối lại…* in the bottom row | The connection to Telegram is gone and the app keeps trying. Messages you send meanwhile show `◷` until they are through; what you missed is fetched when it is back |
 | Phone number rejected | A number starting with `0` becomes `+84…`; other countries need the full `+<country code>…` |
-| Archived chats missing | On purpose: archived chats are hidden |
+| Archived chats missing | On purpose: archived chats are hidden until a new message arrives; `Ctrl+K` finds them by name |
 | Images missing or garbled | Set `BONAGRAM_IMAGES=blocks`. In tmux images are always colour blocks |
 | Wrong, greyish colours | No 24-bit colour: check `echo $COLORTERM` or switch terminal |
 | Menu icons show as boxes | Use a Nerd Font in the terminal, or `BONAGRAM_ICONS=off` |
@@ -460,9 +464,9 @@ set -g mouse on
 
 ## 🚧 Limitations
 
-**Not supported yet:** sending voice messages, stickers, GIFs; playing voice messages in the app; secret chats, calls, stories; bot mini apps, games, payments and inline mode (`@bot words`); viewing archived chats; proxies; several accounts at once (to switch, delete `session.json`).
+**Not supported yet:** sending voice messages, stickers, GIFs; creating polls; secret chats, calls, stories; bot mini apps, games, payments and inline mode (`@bot words`); a list of the archived chats; proxies; several accounts at once (to switch, delete `session.json`).
 
-**Changes made on other devices** arrive live for new messages, edits, reactions and read state. These only show after reopening the chat or the app: pinning or unpinning messages or chats, muting, archived chats getting new messages. Messages deleted by others are **deliberately** kept, marked *đã xoá*, also after a restart through the [message journal](#message-journal).
+**Changes made on other devices** arrive live for new messages, edits, reactions, read state, votes, muting, pinned chats and the Archive. Only pinning or unpinning a *message* shows after reopening the chat. Messages deleted by others are **deliberately** kept, marked *đã xoá*, also after a restart through the [message journal](#message-journal).
 
 **What is loaded:** up to 1,000 chats; 40 messages when a chat opens, more when scrolling up, up to `BONAGRAM_MAX_MESSAGES` (5,000 at most); up to 100 topics per forum group; 20 pinned messages per chat.
 

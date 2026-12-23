@@ -33,6 +33,7 @@ type recorder struct {
 	topics   []tg.ForumTopicClass     // what listing forum topics answers
 	reactors []tg.MessagePeerReaction // who reacted, for messages.getMessageReactionsList
 	err      error                    // answers every request with this error when set
+	dialogs  *tg.MessagesDialogs      // what listing the chats answers
 	offsets  []int                    // messages.affectedHistory offsets for the next batched requests, one each
 }
 
@@ -67,6 +68,10 @@ func (r *recorder) Invoke(_ context.Context, in bin.Encoder, out bin.Decoder) er
 		box.Bool = &tg.BoolTrue{} // file parts are accepted
 	case *tg.MessagesForumTopics:
 		box.Topics = r.topics
+	case *tg.MessagesDialogsBox:
+		if box.Dialogs = (&tg.MessagesDialogs{}); r.dialogs != nil {
+			box.Dialogs = r.dialogs
+		}
 	case *tg.MessagesMessageReactionsList:
 		box.Reactions, box.Users, box.Count = r.reactors, r.users, len(r.reactors)
 		if len(r.reactors) > reactorsMax {
@@ -865,8 +870,8 @@ func TestMentionSuggestionsInSupergroup(t *testing.T) {
 	a := newGroupModel(t, "c9", &tg.InputPeerChannel{ChannelID: 9, AccessHash: 1})
 	a.typeText("chào @kh")
 	m := a.m()
-	if len(m.mc) != 2 || !strings.Contains(m.barText(), "Khôi Nguyễn (@khoinv)") || strings.Contains(m.barText(), "Me") {
-		t.Fatalf("suggestions: %+v bar=%q", m.mc, m.barText())
+	if len(m.mc) != 2 || screenRow(m, "Khôi Nguyễn") < 0 || screenRow(m, "@khoinv") < 0 || screenRow(m, "Me") >= 0 {
+		t.Fatalf("suggestions: %+v\n%s", m.mc, plainView(m))
 	}
 	req, ok := a.rec.last(t).(*tg.ChannelsGetParticipantsRequest)
 	if !ok || req.Filter.(*tg.ChannelParticipantsSearch).Q != "kh" {

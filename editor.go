@@ -33,7 +33,8 @@ type edSnap struct {
 
 type editor struct {
 	Placeholder string
-	Width       int // cells for the text
+	Width       int      // cells for the text
+	Tint        [][2]int // runes [from, to) drawn in the accent colour, in order (tagged names)
 
 	val   []rune
 	pos   int // cursor, a rune index into val
@@ -151,7 +152,7 @@ func (e *editor) fix() {
 	e.top = max(0, min(e.top, len(rows)-n))
 }
 
-// View is the rows shown, as plain text (the box paints them); the placeholder when empty.
+// View is the rows shown (the box paints them); the placeholder when empty.
 func (e editor) View() []string {
 	if len(e.val) == 0 {
 		return []string{fg(cMuted).Render(e.Placeholder)}
@@ -160,9 +161,26 @@ func (e editor) View() []string {
 	n := min(len(rows), editorRows)
 	out := make([]string, 0, n)
 	for _, v := range rows[e.top : e.top+n] {
-		out = append(out, string(e.val[v.start:v.end]))
+		out = append(out, e.tinted(v.start, v.end))
 	}
 	return out
+}
+
+// tinted is the text of runes [from, to), what Tint covers of it in the accent colour.
+func (e editor) tinted(from, to int) string {
+	if len(e.Tint) == 0 {
+		return string(e.val[from:to])
+	}
+	var b strings.Builder
+	for _, t := range e.Tint {
+		a, z := max(t[0], from), min(t[1], to)
+		if a >= z {
+			continue
+		}
+		b.WriteString(string(e.val[from:a]) + ink(cAccent, string(e.val[a:z])))
+		from = z
+	}
+	return b.String() + string(e.val[from:to])
 }
 
 // colPos is the rune index in row v closest to cell col from the left.

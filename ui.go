@@ -61,7 +61,7 @@ type viewer struct {
 type (
 	chatsMsg struct {
 		chats    []chat
-		archived map[string]bool
+		archived map[string]chat
 		err      error
 	}
 	topicsMsg struct {
@@ -188,19 +188,22 @@ type model struct {
 	selfKey  string   // chat key of Saved Messages: everything in it is yours, although the server does not mark it "out"
 
 	chats    []chat
-	archived map[string]bool
-	cur      string // key of the open chat
-	top      int    // first visible row of the chat list
-	wheel    int    // wheel steps over the list not yet turned into a chat (one chat per itemRows steps)
-	side     int    // chat list width as drawn (railW when folded)
-	sideWant int    // the width the user gave it (dragged, saved)
-	rail     bool   // the list is folded into initials (narrow window, or folded by the user)
-	folded   bool   // the user dragged the divider all the way left: folded in any window
-	railHot  int    // screen row the mouse is over in the rail, 0 when none
+	archived map[string]chat // hidden: a new message brings one back (onNew), a search finds them (archivedLike)
+	resync   bool            // a reload of the list is already scheduled
+	conn     *connState      // whether Telegram is reachable (sync.go); nil in tests
+	cur      string          // key of the open chat
+	top      int             // first visible row of the chat list
+	wheel    int             // wheel steps over the list not yet turned into a chat (one chat per itemRows steps)
+	side     int             // chat list width as drawn (railW when folded)
+	sideWant int             // the width the user gave it (dragged, saved)
+	rail     bool            // the list is folded into initials (narrow window, or folded by the user)
+	folded   bool            // the user dragged the divider all the way left: folded in any window
+	railHot  int             // screen row the mouse is over in the rail, 0 when none
 	drag     bool
 
 	msgs    map[string][]line // by chat, or chat#topic in a forum
 	more    map[string]bool   // older messages may exist
+	stale   map[string]bool   // only what was not sent is left of the view: read it again when opened (forget)
 	told    map[string]bool   // "start of chat" already shown
 	loading bool
 	btnDown button // the button of the input row the mouse went down on: it acts when let go there
@@ -237,8 +240,19 @@ type model struct {
 	cc        []botCmd // a bot's commands suggested for the "/word" being typed (bot.go)
 	csel      int
 	cmds      map[string][]botCmd // the commands of the bots of a chat, asked for once per chat
+	voting    bool                // a vote in a poll is on its way (poll.go)
+	voice     *voicePlay          // the voice message being played, nil when none (voice.go)
 	pressing  bool                // a bot button was pressed and its answer is not in yet
 	kbUsed    map[string]int      // per view: the message whose single-use keyboard was used
+	kbRows    [][]botBtn          // the keyboard a bot offers in the open view, nil when none (setKeyboard)
+	kbID      int                 // the message that offers it
+	kbTop     int                 // its first row shown
+	kbShown   int                 // rows of buttons shown (fitKeyboard)
+	kbH       int                 // screen rows it takes, its title included
+	kbFold    map[string]bool     // per view: only its title is shown
+	kbDown    string              // what of it the mouse went down on
+	pickTop   int                 // first suggestion shown (suggest.go)
+	known     map[string]bool     // usernames seen among the suggestions, in lower case: they are people (tagged)
 	esel      int
 	estart    int             // rune index of the ":"
 	pend      []member        // picked mentions without a username: sent as entities
@@ -303,8 +317,8 @@ func newModel(ctx context.Context, api *tg.Client, events <-chan tea.Msg, cfg co
 	s.Focus() // start in the search box
 	return model{
 		ctx: ctx, api: api, events: events, cfg: cfg, side: side, sideWant: want, folded: side == railW, focused: true, searching: true,
-		msgs: map[string][]line{}, more: map[string]bool{}, detached: map[string]bool{}, newFrom: map[string]int{}, newN: map[string]int{}, newRow: -1, told: map[string]bool{}, thumbs: map[int]*thumb{},
-		archived: map[string]bool{}, typing: map[string][]typer{}, tabMemo: &tabMemo{}, folds: map[string]string{}, drafts: map[string]string{}, pins: map[string][]pinned{}, pinAt: map[string]int{}, vp: viewport.New(0, 0), in: in, search: s,
+		msgs: map[string][]line{}, more: map[string]bool{}, stale: map[string]bool{}, detached: map[string]bool{}, newFrom: map[string]int{}, newN: map[string]int{}, newRow: -1, told: map[string]bool{}, thumbs: map[int]*thumb{},
+		archived: map[string]chat{}, typing: map[string][]typer{}, tabMemo: &tabMemo{}, folds: map[string]string{}, drafts: map[string]string{}, pins: map[string][]pinned{}, pinAt: map[string]int{}, vp: viewport.New(0, 0), in: in, search: s,
 	}
 }
 
@@ -401,6 +415,25 @@ func (m *model) reactReadCmd(c *chat) tea.Cmd {
 	ctx, api, p := m.ctx, m.api, c.peer
 	return func() tea.Msg {
 		_ = readReactions(ctx, api, p) // best effort, like readCmd
+		return nil
+	}
+}
+
+// mentionReadCmd marks the mentions in the open chat c (in a forum: in its open topic) seen, here and on the server.
+func (m *model) mentionReadCmd(c *chat) tea.Cmd {
+	if c.mentions == 0 {
+		return nil
+	}
+	c.mentions = 0
+	if m.api == nil || c.peer == nil {
+		return nil
+	}
+	ctx, api, p, tp := m.ctx, m.api, c.peer, 0
+	if hasTopics(c) {
+		tp = c.topic
+	}
+	return func() tea.Msg {
+		_ = readMentions(ctx, api, p, tp) // best effort, like readCmd
 		return nil
 	}
 }
@@ -593,7 +626,7 @@ func (m *model) query() string {
 
 // peopleCheck runs after the search text changed: drops old server results and asks again after a pause.
 func (m *model) peopleCheck() tea.Cmd {
-	m.found = nil
+	m.found = m.archivedLike(m.query()) // these are known without asking
 	m.fseq++
 	q := strings.TrimPrefix(strings.TrimSpace(m.query()), "@")
 	if m.api == nil || len([]rune(q)) < peopleMin {
@@ -621,9 +654,9 @@ func (m *model) onPeople(r peopleMsg) tea.Cmd {
 	if r.err != nil {
 		return m.toastCmd("tìm trên Telegram lỗi: " + errText(r.err))
 	}
-	m.found = nil
+	m.found = m.archivedLike(m.query())
 	for _, c := range r.found {
-		if m.index(c.key) < 0 && !m.archived[c.key] {
+		if _, hidden := m.archived[c.key]; m.index(c.key) < 0 && !hidden {
 			m.found = append(m.found, c)
 		}
 	}
@@ -651,7 +684,9 @@ func (m *model) onReadIn(ev readInMsg) tea.Cmd {
 			return t
 		})
 	}
-	c.unread = max(0, ev.unread)
+	if c.unread = max(0, ev.unread); c.unread == 0 {
+		c.mentions = 0
+	}
 	return m.wait()
 }
 
@@ -728,12 +763,6 @@ func (m *model) barText() string {
 	switch {
 	case m.prompt != "":
 		return m.prompt
-	case len(m.mc) > 0:
-		return mentionBar(m.mc, m.msel)
-	case len(m.ec) > 0:
-		return emojiBar(m.ec, m.esel)
-	case len(m.cc) > 0:
-		return cmdBar(m.cc, m.csel)
 	case m.edit != nil:
 		return "✎ Sửa tin: " + m.edit.text + "   (Enter lưu · Esc huỷ)"
 	case m.attach != nil:
@@ -764,17 +793,7 @@ func (m *model) draftKey() string {
 // leave runs before the open chat/topic changes: it keeps the unsent text as that chat's draft and drops
 // anything half done (reply, edit, a question waiting for a key).
 func (m *model) leave() {
-	if k := m.draftKey(); k != "" {
-		text := m.in.Value()
-		if m.edit != nil {
-			text = m.stash
-		}
-		if text == "" {
-			delete(m.drafts, k)
-		} else {
-			m.drafts[k] = text
-		}
-	}
+	m.keepDraft()
 	m.reply, m.edit, m.react, m.delID, m.prompt, m.browse, m.attach = nil, nil, nil, 0, "", false, nil
 	m.mactive, m.mc, m.pend, m.ms, m.ec, m.cc = false, nil, nil, nil, nil, nil
 	if mk := m.mk(); mk != "" {
@@ -784,9 +803,24 @@ func (m *model) leave() {
 	m.below = 0
 	if mk := m.mk(); m.detached[mk] { // an old stretch is not kept: the chat opens at its end next time
 		delete(m.detached, mk)
-		delete(m.msgs, mk)
+		m.forget(mk)
 	}
 	m.in.SetValue("")
+}
+
+// keepDraft remembers the unsent text of the open chat/topic.
+func (m *model) keepDraft() {
+	k, text := m.draftKey(), m.in.Value()
+	if m.edit != nil {
+		text = m.stash
+	}
+	switch {
+	case k == "":
+	case text == "":
+		delete(m.drafts, k)
+	default:
+		m.drafts[k] = text
+	}
 }
 
 // arrive puts back the draft of the chat/topic that was just opened.
@@ -800,8 +834,9 @@ func (m *model) layout() {
 	if m.barText() != "" {
 		rows++
 	}
+	m.fitKeyboard(m.h - rows)
 	m.vp.Width = max(m.w-m.side-1, 10)
-	m.vp.Height = max(m.h-rows, 1)
+	m.vp.Height = max(m.h-rows-m.kbH, 1)
 	m.in.SetWidth(m.vp.Width - 9 - m.btnW())
 	m.inH = m.in.Height()
 	m.search.Width = max(m.side-2*listPad-4-ansi.StringWidth(keyCap("ctrl+k")), 1) // margins, padding, prompt and the key cap
@@ -815,6 +850,8 @@ func (m model) windowTitle() string {
 	for _, c := range m.chats {
 		if !c.muted {
 			n += c.unread
+		} else {
+			n += c.mentions
 		}
 	}
 	if n == 0 {
@@ -870,6 +907,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.vp.GotoBottom()
 		}
 	}
+	m.in.Tint = m.tagged()
+	m.fixPicks()
 	if t := m.windowTitle(); t != m.title {
 		m.title = t
 		cmd = tea.Batch(cmd, tea.SetWindowTitle(t))
@@ -894,6 +933,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			if c.reacts > 0 { // not on every focus: opening the chat already asked
 				cmd = m.reactReadCmd(c)
 			}
+			cmd = tea.Batch(cmd, m.mentionReadCmd(c))
 			if m.unreadHere(c) > 0 {
 				up := lastID(m.lines())
 				m.clearUnread(c)
@@ -928,11 +968,19 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 				}
 			}
 		}
+		keep := m.stays(msg.chats, msg.archived)
 		m.chats = msg.chats
+		for _, c := range slices.Backward(keep) {
+			m.chats = placed(m.chats, c, 0)
+		}
 		if msg.archived != nil { // nil from the first, partial list
 			m.archived = msg.archived
 		}
 		m.fixTop()
+		if c := m.curChat(); c != nil && m.focused && m.lazy != c.key && !m.detached[m.mk()] { // on screen: what came meanwhile is read
+			_, loaded := m.msgs[m.mk()]
+			return m.readHere(c, loaded)
+		}
 
 	case topicsMsg:
 		i := m.index(msg.key)
@@ -979,7 +1027,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			m.render() // the empty view now says it failed
 			return nil
 		}
-		m.msgs[msg.mk], m.more[msg.mk] = msg.lines, msg.more
+		m.msgs[msg.mk], m.more[msg.mk] = append(msg.lines, notSent(m.msgs[msg.mk])...), msg.more
+		delete(m.stale, msg.mk)
 		m.markNew(msg.mk)
 		quotes := m.quotesCmd(msg.mk, msg.lines)
 		if c := m.curChat(); c != nil && msg.mk == m.mk() {
@@ -1162,6 +1211,30 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case renderTick:
 		m.redraw = false
 		m.render()
+	case voiceMsg:
+		return m.onVoice(msg)
+	case voiceEnd:
+		m.onVoiceEnd(msg)
+	case pollMsg:
+		return m.onPoll(msg)
+	case votedMsg:
+		m.onVoted(msg)
+	case connMsg:
+		return m.onConn()
+	case gapMsg:
+		return m.onGap(msg)
+	case resyncTick:
+		m.resync = false
+		return m.loadChatsCmd()
+	case muteMsg:
+		return m.onMuteMoved(msg)
+	case pinMoveMsg:
+		m.repin(msg.key, msg.pinned)
+		return m.wait()
+	case pinOrderMsg:
+		return m.onPinOrder(msg)
+	case folderMoveMsg:
+		return m.onFolderMove(msg)
 	case tea.KeyMsg:
 		return m.onKey(msg)
 	case tea.MouseMsg:
@@ -1218,6 +1291,7 @@ func (m *model) enter(c *chat) tea.Cmd {
 	m.layout()
 	mk := mkFor(c, c.topic)
 	_, cached := m.msgs[mk]
+	cached = cached && !m.stale[mk]
 	cmds := []tea.Cmd{m.reactReadCmd(c)}
 	if m.opening = ""; !cached {
 		m.opening = c.key
@@ -1272,12 +1346,13 @@ const readDelay = 1500 * time.Millisecond
 // readHere marks the open view read. A forum topic is read up to a message id, so it waits for its
 // messages (histMsg calls it again).
 func (m *model) readHere(c *chat, loaded bool) tea.Cmd {
+	seen := m.mentionReadCmd(c)
 	if m.unreadHere(c) == 0 || (!loaded && c.forum && c.topic > 0) {
-		return nil
+		return seen
 	}
 	up := lastID(m.msgs[mkFor(c, c.topic)])
 	m.clearUnread(c)
-	return m.readCmd(*c, up)
+	return tea.Batch(seen, m.readCmd(*c, up))
 }
 
 // markNew turns the unread count the view was opened with into the first unread message: the last n
@@ -1359,12 +1434,17 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 	cmds := []tea.Cmd{m.wait()}
 	i := m.index(ev.key)
 	var c chat
+	hidden, archived := m.archived[ev.key]
 	switch {
 	case i >= 0:
 		c = m.chats[i]
 		m.chats = append(m.chats[:i:i], m.chats[i+1:]...)
-	case m.archived[ev.key]:
-		return tea.Batch(cmds...) // archived chats stay hidden
+	case archived && (ev.line.out || !ev.line.mentioned && hidden.quiet(ev.line.at)): // stays hidden, like in Telegram
+		return tea.Batch(cmds...)
+	case archived: // it tells of the message below, so it must be there to open
+		c = hidden
+		c.popped = true
+		delete(m.archived, ev.key)
 	case ev.peer != nil:
 		c = chat{key: ev.key, title: ev.title, username: ev.username, forum: ev.forum, peer: ev.peer}
 	default: // unknown chat and no access hash: refetch the list instead
@@ -1380,14 +1460,7 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 		}
 	}
 	body := flat(l.text)
-	switch {
-	case l.out:
-		c.last = "Bạn: " + body
-	case c.key[0] != 'u':
-		c.last = firstWord(l.from) + ": " + body
-	default:
-		c.last = body
-	}
+	c.last = previewOf(c.key, l)
 	c.date = int(l.at.Unix())
 	c.lastID, c.lastOut = l.id, l.out && (l.msg == nil || !l.msg.Post)
 
@@ -1414,14 +1487,17 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 		}
 	}
 	if !l.out {
+		if l.mentioned {
+			c.mentions++
+		}
 		if inView && m.focused {
-			cmds = append(cmds, m.readCmd(c, l.id))
+			cmds = append(cmds, m.readCmd(c, l.id), m.mentionReadCmd(&c))
 		} else {
 			c.unread++
 			if t != nil {
 				t.unread++
 			}
-			if !c.muted {
+			if l.mentioned || !c.quiet(l.at) { // a muted group still tells when somebody writes to you, like Telegram
 				termWrite("\a")
 				where := c.title
 				if t != nil {
@@ -1451,6 +1527,20 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 		cmds = append(cmds, m.thumbCmds())
 	}
 	return tea.Batch(cmds...)
+}
+
+// previewOf is message l as the list shows it under the name of chat key.
+func previewOf(key string, l line) string {
+	switch body := flat(l.text); {
+	case l.failed:
+		return "Chưa gửi được: " + body
+	case l.out:
+		return "Bạn: " + body
+	case key[0] != 'u':
+		return firstWord(l.from) + ": " + body
+	default:
+		return body
+	}
 }
 
 func firstWord(s string) string {
@@ -1519,7 +1609,7 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	case "ctrl+y":
 		return m.topicStep(-1)
 	case "ctrl+x":
-		if m.cancelXfer() {
+		if m.cancelXfer() || m.stopVoice() {
 			return nil
 		}
 	}
@@ -1679,6 +1769,7 @@ func (m *model) idle() bool {
 // draft is kept (leave); with no chat open the keys go to the chat search, as at the start.
 func (m *model) closeChat() {
 	m.leave()
+	m.stopVoice()
 	m.cur, m.note, m.opening, m.lazy = "", "", "", "" // a chat only glanced at (Ctrl+N/P) and closed stays unread
 	m.toast = ""                                      // it may name a file or a message of this chat
 	m.startSearch(false)
@@ -1986,7 +2077,7 @@ func (m *model) onZoom(z zoomMsg) tea.Cmd {
 
 func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 	if m.help || m.viewer != nil || m.fw != nil || m.menu != nil { // a popup takes the mouse: an armed button is let go
-		m.btnDown = btnNone
+		m.btnDown, m.kbDown = btnNone, ""
 	}
 	if m.help {
 		switch e.Button {
@@ -2008,7 +2099,20 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 			return cmd
 		}
 	}
-	if e.Action == tea.MouseActionMotion && e.Button == tea.MouseButtonNone && !m.drag && !m.txt.on {
+	hovering := e.Action == tea.MouseActionMotion && e.Button == tea.MouseButtonNone
+	if !m.drag && !m.txt.on && m.btnDown == btnNone { // nothing is being dragged or pressed elsewhere
+		if m.kbDown == "" && m.pickMouse(e) {
+			if m.railHot = 0; m.hover != "" { // what is under the list is not under the mouse
+				m.hover = ""
+				m.render()
+			}
+			return nil
+		}
+		if !hovering && (m.kbDown != "" || e.X > m.side && e.Y >= m.barY()-m.kbH && e.Y < m.barY()) {
+			return m.kbMouse(e)
+		}
+	}
+	if hovering && !m.drag && !m.txt.on {
 		m.railHot = 0
 		if m.rail && e.X < m.side {
 			m.railHot = e.Y // the name of the tile shows next to the rail
@@ -2104,9 +2208,9 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 				return m.enter(c)
 			}
 		}
-	case press && e.Y == m.msgY()+m.vp.Height && m.below > 0 && strings.HasPrefix(m.barText(), "↓"): // "↓ 3 tin mới"
+	case press && e.Y == m.barY() && m.below > 0 && strings.HasPrefix(m.barText(), "↓"): // "↓ 3 tin mới"
 		m.vp.GotoBottom()
-	case press && e.Y >= m.msgY()+m.vp.Height && e.Y < m.h-1 && m.curChat() != nil: // the input box and the row above it
+	case press && e.Y >= m.barY() && e.Y < m.h-1 && m.curChat() != nil: // the input box and the row above it
 		m.focusInput()
 		if m.btnDown = m.buttonAt(e.X, e.Y); m.btnDown != btnNone {
 			break // it acts on the release: a press in the wrong place can still be taken back
@@ -2170,8 +2274,8 @@ func (m *model) clickMessage(x, y int) tea.Cmd {
 		return nil
 	}
 	row := m.vp.YOffset + y - m.msgY()
-	if l := m.linkAt(row, x-m.side-1); l != nil && (strings.HasPrefix(l.url, senderURL) || strings.HasPrefix(l.url, botURL)) {
-		return nil // a name or a bot's button: letting go of the mouse button acts on it (endSel)
+	if l := m.linkAt(row, x-m.side-1); l != nil && inApp(l.url) {
+		return nil // a name, a bot's button or a poll's option: letting go of the mouse button acts on it (endSel)
 	}
 	for _, h := range m.hits { // a copy button wins over selecting the message
 		if h.row == row && x-m.side-1 >= h.x0 && x-m.side-1 < h.x1 {
@@ -2198,7 +2302,9 @@ func (m *model) clickMessage(x, y int) tea.Cmd {
 	if m.hasPhoto(l) {
 		return m.mediaCmd(l)
 	}
-	if d, ok := docOf(l.msg); ok { // a file can be big: Enter downloads it
+	if d, ok := docOf(l.msg); ok && infoOf(d).voice { // small: it plays like a photo opens
+		return m.mediaCmd(l)
+	} else if ok { // a file can be big: Enter downloads it
 		return m.toastCmd("Enter để tải " + docName(d) + " (" + humanSize(d.Size) + ")")
 	}
 	return nil
@@ -2228,7 +2334,11 @@ func (m *model) mediaCmd(l line) tea.Cmd {
 	var pr *xfer           // a file shows its progress and can be stopped; a photo is small
 	saved := m.savedPic(l) // of a deleted message: Telegram may not have it any more
 	if d, ok := docOf(l.msg); ok && saved == "" {
-		pr = newXfer(docName(d), d.Size, true)
+		name := docName(d)
+		if infoOf(d).voice {
+			name = kindLabel[infoOf(d).kind]
+		}
+		pr = newXfer(name, d.Size, true)
 		ctx = m.startXfer(ctx, pr)
 	} else {
 		m.err, m.note = "", "⬇ Đang tải ảnh…"
@@ -2278,6 +2388,9 @@ func (m *model) mediaCmd(l line) tea.Cmd {
 		}
 		if k := infoOf(d).kind; (k == "video" || k == "gif") && mpvPath() != "" {
 			return playMsg{path}
+		}
+		if in := infoOf(d); in.voice {
+			return voiceMsg{path, in.length, pr}
 		}
 		if openable[strings.ToLower(filepath.Ext(path))] {
 			openURL(path)
@@ -2446,6 +2559,15 @@ func (m *model) olderCmd() tea.Cmd {
 	}
 }
 
+// soon draws the open view again, at most every 250 ms however many changes come.
+func (m *model) soon() tea.Cmd {
+	if m.redraw {
+		return nil
+	}
+	m.redraw = true
+	return tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return renderTick{} })
+}
+
 // onReact stores new reactions on the message wherever it is cached, but redraws at most every 250 ms and
 // only if it is in the open view: a popular post can get a burst of these.
 func (m *model) onReact(ev reactMsg) tea.Cmd {
@@ -2461,9 +2583,8 @@ func (m *model) onReact(ev reactMsg) tea.Cmd {
 			body = flat(ls[i].text)
 		}
 	}
-	if shown && !m.redraw {
-		m.redraw = true
-		cmds = append(cmds, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return renderTick{} }))
+	if shown {
+		cmds = append(cmds, m.soon())
 	}
 	if i := m.index(ev.key); len(ev.news) > 0 && i >= 0 {
 		c := &m.chats[i]
@@ -2471,7 +2592,7 @@ func (m *model) onReact(ev reactMsg) tea.Cmd {
 		fresh := m.freshReacts(ev)
 		if ev.key == m.cur && m.focused { // seen right away
 			cmds = append(cmds, m.reactReadCmd(c))
-		} else if len(fresh) > 0 && !c.muted { // told like a new message: bell, toast, desktop notice
+		} else if len(fresh) > 0 && !c.quiet(time.Now()) { // told like a new message: bell, toast, desktop notice
 			r := fresh[0]
 			who := r.name
 			switch {
@@ -2550,21 +2671,12 @@ func (m *model) onEdit(ev editMsg) tea.Cmd {
 		shown = shown || mk == open
 		if i == len(ls)-1 {
 			if ci := m.index(ev.key); ci >= 0 {
-				c := &m.chats[ci]
-				switch body := flat(n.text); {
-				case n.out:
-					c.last = "Bạn: " + body
-				case c.key[0] != 'u':
-					c.last = firstWord(n.from) + ": " + body
-				default:
-					c.last = body
-				}
+				m.chats[ci].last = previewOf(ev.key, n)
 			}
 		}
 	}
-	if shown && !m.redraw {
-		m.redraw = true
-		cmds = append(cmds, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return renderTick{} }))
+	if shown {
+		cmds = append(cmds, m.soon())
 	}
 	return tea.Batch(cmds...)
 }

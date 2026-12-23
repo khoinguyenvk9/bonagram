@@ -107,7 +107,11 @@ func fileCard(m *tg.Message, maxW int) []string {
 	}
 
 	text, colour := badgeOf(in, d)
-	tail := "  " + keyName("enter") + " tải"
+	does := " tải"
+	if in.voice {
+		does = " nghe"
+	}
+	tail := "  " + keyName("enter") + does
 	if detail != "" {
 		tail = "  " + detail + tail
 	}
