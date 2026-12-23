@@ -11,7 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macos-latest is left out for now: GitHub had no runner for it and the job never started (2026-12-23).
+        # Run the tests on a Mac before a release (keychain_test.go has one that needs macOS).
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

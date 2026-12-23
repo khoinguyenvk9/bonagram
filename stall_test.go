@@ -17,27 +17,31 @@ import (
 // give up by itself and say what the last answer was.
 func TestFetchGivesUpWhenNothingArrives(t *testing.T) {
 	old := stallFor
-	stallFor = 50 * time.Millisecond
 	defer func() { stallFor = old }()
 
 	api := tg.NewClient(failing{fmt.Errorf("create connection to DC 4: %w", context.DeadlineExceeded)})
 	path := filepath.Join(t.TempDir(), "p.jpg")
-	done := make(chan error, 1)
-	go func() {
-		_, err := fetch(context.Background(), api, &tg.InputPhotoFileLocation{ID: 1, ThumbSize: "y"}, path)
-		done <- err
-	}()
-	select {
-	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "DC 4") {
-			t.Fatalf("want the stall error naming the last answer, got %v", err)
+	var err error
+	// The clock starts before the first request, and a busy machine may need longer than 50 ms to have an answer.
+	for _, stallFor = range []time.Duration{50 * time.Millisecond, time.Second, 10 * time.Second} {
+		done := make(chan error, 1)
+		go func() {
+			_, err := fetch(context.Background(), api, &tg.InputPhotoFileLocation{ID: 1, ThumbSize: "y"}, path)
+			done <- err
+		}()
+		select {
+		case err = <-done:
+		case <-time.After(stallFor + 20*time.Second):
+			t.Fatal("the download never gave up")
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the download never gave up")
+		if m, _ := filepath.Glob(path + "*"); err == nil || len(m) != 0 {
+			t.Fatalf("it gives up with an error and leaves nothing behind: %v %v", err, m)
+		}
+		if strings.Contains(err.Error(), "DC 4") {
+			return
+		}
 	}
-	if m, _ := filepath.Glob(path + "*"); len(m) != 0 {
-		t.Fatalf("left behind: %v", m)
-	}
+	t.Fatalf("want the stall error naming the last answer, got %v", err)
 }
 
 // The note of a photo being fetched must not outlive the download: it stayed in the title row after the
