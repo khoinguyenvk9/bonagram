@@ -176,7 +176,7 @@ git clone https://github.com/khoinguyenvk9/bonagram && cd bonagram
 go build -ldflags="-s -w" -o bonagram . && install -m 755 bonagram ~/.local/bin/
 ```
 
-Your sign-in and settings are in `~/.config/bonagram/` (`session.json` gives full access to the account: keep it private); downloaded pictures are cached in `~/.cache/bonagram/`. Uninstall: `rm ~/.local/bin/bonagram`, and `rm -r ~/.config/bonagram ~/.cache/bonagram` to also sign this device out locally (it stays listed in Telegram › Settings › Devices until you end it there).
+Your sign-in and settings are in `~/.config/bonagram/` (`session.enc` on macOS, `session.json` elsewhere, gives full access to the account: keep it private); downloaded pictures are cached in `~/.cache/bonagram/`. Uninstall: `rm ~/.local/bin/bonagram`, and `rm -r ~/.config/bonagram ~/.cache/bonagram` to also sign this device out locally (it stays listed in Telegram › Settings › Devices until you end it there). On macOS `security delete-generic-password -s bonagram` removes the key from the Keychain.
 
 ## 🔑 First sign-in
 
@@ -195,7 +195,8 @@ Settings and the session live in `~/.config/bonagram/`:
 | File | Content |
 |---|---|
 | `env` | `api_id`, `api_hash` and options (see [Configuration](#-configuration)) |
-| `session.json` | The session: **full access to your account**, keep it private |
+| `session.enc` (macOS) | The session, encrypted; the key is the item `bonagram` in your Keychain |
+| `session.json` (Linux, Windows) | The session: **full access to your account**, keep it private |
 | `width` | Width of the chat list; `8` means folded |
 | `drafts.json` | Unsent text per chat, written when the app quits |
 | `stall.log` | Written only when the app hangs: where in the code it was stuck and how busy the machine was |
@@ -439,7 +440,10 @@ set -g mouse on
 
 ## 🔒 Data and security
 
-- `~/.config/bonagram/session.json` **is full access to your Telegram account.** Whoever has it can read and send as you. Do not share it or commit it.
+- **The session is full access to your Telegram account.** Whoever has it can read and send as you. Do not share it or commit it.
+  - **macOS:** it is encrypted (`session.enc`, AES-256) with a random key kept in your Keychain, so a copy or a backup of the folder opens nothing. An existing `session.json` is encrypted and removed at the first start; you stay signed in. If the Keychain cannot be used, the app says so and keeps `session.json`. This does not protect against programs running as you: they can ask the Keychain too.
+  - **Backups made before that** (Time Machine…) still hold the open `session.json`. To make them worthless, end the session in Telegram › Settings › Devices and sign in again.
+  - **Linux, Windows:** `~/.config/bonagram/session.json` is not encrypted (mode `600`).
 - `~/.config/bonagram/env` holds the `api_hash`; the app creates it with mode `600`.
 - The app talks to Telegram's servers only and sends data nowhere else.
 - Names and text from Telegram are stripped of control characters before they are shown, so a sender cannot inject commands into your terminal.
@@ -464,7 +468,8 @@ set -g mouse on
 | The chat list folds by itself | The window is under 76 columns, or the divider was dragged all the way left: drag it back out (or delete `~/.config/bonagram/width`) |
 | Input-method text shows in the wrong place | Report it with the input method and terminal |
 | A `bonagram` process remains after quitting | `pkill bonagram` (a leftover keeps the session open); report how you quit |
-| Sign out | Delete `~/.config/bonagram/session.json`, or end the session in Telegram › Settings › Devices |
+| The app says it cannot get the key of the session | The Keychain is locked (often over SSH) or the item `bonagram` is gone. Run `security unlock-keychain` and start again; without the key, delete `~/.config/bonagram/session.enc` and sign in again |
+| Sign out | Delete `~/.config/bonagram/session.enc` (macOS) or `session.json`, or end the session in Telegram › Settings › Devices |
 | Start over | Delete the whole `~/.config/bonagram/` folder |
 
 ## 🚧 Limitations
