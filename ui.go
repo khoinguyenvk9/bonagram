@@ -137,6 +137,7 @@ type (
 		ids            []int      // delete: the messages
 		rs             []reaction // react: the message's reactions after the change
 		rsOK           bool
+		was            []reaction // react: what the message had before, put back when the request fails
 		err            error
 		up             *xfer            // file: the send that ended
 		folder         *tg.DialogFilter // folder: what Telegram accepted
@@ -431,7 +432,7 @@ func (m *model) mentionReadCmd(c *chat) tea.Cmd {
 	if c.mentions == 0 {
 		return nil
 	}
-	c.mentions = 0
+	c.mentions, c.tag = 0, ""
 	if m.api == nil || c.peer == nil {
 		return nil
 	}
@@ -711,7 +712,7 @@ func (m *model) onReadIn(ev readInMsg) tea.Cmd {
 		})
 	}
 	if c.unread = max(0, ev.unread); c.unread == 0 {
-		c.mentions = 0
+		c.mentions, c.tag = 0, ""
 	}
 	return m.wait()
 }
@@ -1051,21 +1052,30 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		return m.onAround(msg)
 
 	case histMsg:
+		_, first := m.newN[msg.mk] // its unread line comes with this page
 		if msg.key == m.opening && msg.mk == m.mk() {
-			m.opening = ""
+			m.opening, first = "", true
 		}
 		if msg.err != nil {
 			m.err = "tải tin nhắn lỗi: " + errText(msg.err)
 			m.render() // the empty view now says it failed
 			return nil
 		}
+		top, off := 0, 0 // a view read again stays where the user reads: the message at its top and the rows above it
+		if i, ok := m.msgIndexAt(m.msgY()); ok && !first && msg.mk == m.mk() && !m.vp.AtBottom() {
+			top, off = m.lines()[i].id, m.vp.YOffset-m.lineAt[i]
+		}
 		m.msgs[msg.mk], m.more[msg.mk] = append(msg.lines, notSent(m.msgs[msg.mk])...), msg.more
 		delete(m.stale, msg.mk)
 		m.markNew(msg.mk)
 		quotes := m.quotesCmd(msg.mk, msg.lines)
 		if c := m.curChat(); c != nil && msg.mk == m.mk() {
-			m.render()
-			m.toNew()
+			m.render() // keeps a view at its end there
+			if i := indexOfID(m.lines(), top); first {
+				m.toNew()
+			} else if top != 0 && i >= 0 && i < len(m.lineAt) {
+				m.vp.SetYOffset(m.lineAt[i] + off)
+			}
 			cmds := []tea.Cmd{m.thumbCmds(), quotes}
 			if m.lazy != c.key {
 				cmds = append(cmds, m.readHere(c, true))
@@ -1544,6 +1554,7 @@ func (m *model) onNew(ev newMsg) tea.Cmd {
 	if !l.out {
 		if l.mentioned {
 			c.mentions++
+			c.tag = previewOf(c.key, l)
 		}
 		if inView && m.focused && !m.detached[mk] { // an old stretch does not show it
 			cmds = append(cmds, m.readCmd(c, l.id), m.mentionReadCmd(&c))
