@@ -41,6 +41,7 @@ type chat struct {
 	unread    int
 	reacts    int      // reactions to own messages not seen yet (Telegram keeps them apart from unread messages)
 	mentions  int      // messages that mention the user or answer them, not seen yet: told even when muted
+	tag       string   // preview of the newest of them, in the list in place of last until seen. shortcut: only one that arrived while the app runs (at start: the @ chip alone), one messages.getUnreadMentions per chat if that is missed
 	readOut   int      // own messages up to this id were read by the other side (✓✓)
 	lastID    int      // id of the newest message, 0 when it is ours and not numbered yet
 	lastOut   bool     // the newest message is ours (and not a channel post): the list shows ✓ or ✓✓ by its time

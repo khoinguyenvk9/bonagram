@@ -15,8 +15,11 @@ import (
 
 const browseKeys = "↑↓ chọn   Enter mở/trả lời   c chép   e sửa   d xoá   r reaction   f chuyển tiếp   o link   m @mention   Esc thoát"
 
+// actReact is the actMsg kind of a reaction given or taken back.
+const actReact = "react"
+
 var actionVerb = map[string]string{
-	"edit": "sửa tin", "delete": "xoá tin", "react": "thả reaction", "forward": "chuyển tiếp", "file": "gửi tệp", "geo": "gửi vị trí",
+	"edit": "sửa tin", "delete": "xoá tin", actReact: "thả reaction", "forward": "chuyển tiếp", "file": "gửi tệp", "geo": "gửi vị trí",
 	"pin": "ghim tin", "mute": "đổi thông báo", "delchat": "xoá chat", "pinchat": "ghim chat", "folder": "sửa thư mục",
 }
 
@@ -266,9 +269,15 @@ func (m *model) answerPrompt(s string) tea.Cmd {
 		}
 	}
 	mk, id := m.mk(), l.id
+	var was []reaction
+	if ls := m.msgs[mk]; indexOfID(ls, id) >= 0 { // drawn at once, like a sent message: the answer only confirms it
+		r := &ls[indexOfID(ls, id)].reacts
+		was, *r = *r, reacted(*r, e)
+		m.render()
+	}
 	return func() tea.Msg {
 		rs, ok, err := sendReaction(ctx, api, c.peer, id, e)
-		return actMsg{kind: "react", mk: mk, id: id, text: e, key: c.key, rs: rs, rsOK: ok, err: err}
+		return actMsg{kind: actReact, mk: mk, id: id, text: e, key: c.key, rs: rs, rsOK: ok, was: was, err: err}
 	}
 }
 
@@ -309,6 +318,11 @@ func (m *model) onAct(a actMsg) tea.Cmd {
 	}
 	if a.err != nil {
 		m.err = actionVerb[a.kind] + " lỗi: " + errText(a.err)
+		if i := indexOfID(m.msgs[a.mk], a.id); a.kind == actReact && i >= 0 { // it was drawn before the answer
+			if m.msgs[a.mk][i].reacts = a.was; a.mk == m.mk() {
+				m.render()
+			}
+		}
 		return nil
 	}
 	m.err = ""
@@ -341,15 +355,14 @@ func (m *model) onAct(a actMsg) tea.Cmd {
 			m.render()
 		}
 		return m.toastCmd("Đã xoá " + cmp.Or(countOf(a.ids), "tin"))
-	case "react":
+	case actReact:
 		note := "Đã thả " + a.text
 		if a.text == "" {
 			note = "Đã bỏ reaction"
 		}
-		if !a.rsOK {
-			return tea.Batch(m.toastCmd(note), m.refresh(a.key)) // no update in the answer: read the message again
-		}
-		if i >= 0 {
+		// an answer without the reactions keeps what answerPrompt drew: reading the page again for them was a
+		// second request and moved the view
+		if a.rsOK && i >= 0 {
 			ls[i].reacts = a.rs
 			if a.mk == m.mk() {
 				m.render()

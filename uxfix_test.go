@@ -409,3 +409,103 @@ func TestZoomStepRepaintsRawPictures(t *testing.T) {
 		t.Fatal("a picture drawn in the frame itself needs nothing more")
 	}
 }
+
+// A reaction is drawn when it is given. It used to wait for the answer, and an answer without reactions made the
+// whole page be read again (a second request), which moved the view. A refused one is taken back.
+func TestReactionIsDrawnAtOnceWithoutReload(t *testing.T) {
+	a := newActionModel(t)
+	a.selectMsg(t, 6)
+	a.key("r")
+	cmd := a.key("4") // 🔥: the request has not run yet
+	if got := a.m().lines()[1].reacts; len(got) != 1 || got[0] != (reaction{"🔥", 1, true}) {
+		t.Fatalf("the reaction must be drawn before the answer: %+v", got)
+	}
+	next := a.send(cmd()) // an answer that carries no reactions
+	if got := a.m().lines()[1].reacts; len(got) != 1 || got[0] != (reaction{"🔥", 1, true}) {
+		t.Fatalf("the reaction must stay: %+v", got)
+	}
+	after := make(chan tea.Msg, 1)
+	go func() { after <- next() }()
+	select {
+	case msg := <-after: // a batch = the notice and a request; the notice alone is a 6 s timer
+		t.Fatalf("only the notice may follow, the chat must not be read again: %T", msg)
+	case <-time.After(100 * time.Millisecond):
+	}
+	a.rec.err = tgerr.New(400, "REACTION_INVALID")
+	a.key("r")
+	a.run(a.key("1")) // 👍 is refused
+	if got := a.m().lines()[1].reacts; len(got) != 1 || got[0] != (reaction{"🔥", 1, true}) {
+		t.Fatalf("a refused reaction must be taken back: %+v", got)
+	}
+}
+
+func TestReacted(t *testing.T) {
+	was := []reaction{{"👍", 2, true}, {"🔥", 1, false}}
+	if got := reacted(was, "🔥"); len(got) != 2 || got[0] != (reaction{"👍", 1, false}) || got[1] != (reaction{"🔥", 2, true}) {
+		t.Fatalf("another one replaces yours: %+v", got)
+	}
+	if got := reacted([]reaction{{"👍", 1, true}}, ""); len(got) != 0 {
+		t.Fatalf("taking the only one back leaves none: %+v", got)
+	}
+	if was[0] != (reaction{"👍", 2, true}) {
+		t.Fatal("the old reactions must not be changed: they are put back when the request fails")
+	}
+}
+
+// Reading the open chat again (after a forward, a sent file, a sender whose name was unknown) must leave the view
+// where the user reads: it went back to "Tin chưa đọc", or to the end.
+func TestReloadKeepsThePlace(t *testing.T) {
+	m := newTestModel(t)
+	m.api = tg.NewClient(&recorder{})
+	a := &actionModel{mm: m}
+	a.send(tea.WindowSizeMsg{Width: 120, Height: 30})
+	a.send(chatsMsg{chats: []chat{{key: "u1", title: "Đạt", unread: 40, peer: &tg.InputPeerUser{UserID: 1}}}})
+	a.send(tea.KeyMsg{Type: tea.KeyCtrlN})
+	var ls []line
+	for i := 1; i <= 60; i++ {
+		ls = append(ls, line{id: i, from: "Đạt", text: fmt.Sprint("tin ", i), at: time.Now()})
+	}
+	a.send(histMsg{mk: "u1", key: "u1", lines: ls})
+	if a.m().vp.AtBottom() || a.m().newRow < 0 {
+		t.Fatal("a chat with more unread messages than fit starts at its unread line")
+	}
+	again := histMsg{mk: "u1", key: "u1", lines: append(ls[10:len(ls):len(ls)], line{id: 61, from: "Bạn", out: true, text: "tệp", at: time.Now()})}
+	end := a.m()
+	end.vp.GotoBottom()
+	a.set(end)
+	a.send(again)
+	if !a.m().vp.AtBottom() {
+		t.Fatal("a view at its end must stay there")
+	}
+	up := a.m()
+	up.vp.SetYOffset(up.lineAt[19]) // message 30 at the top (the page starts at 11)
+	a.set(up)
+	if a.m().vp.AtBottom() {
+		t.Fatal("the test should read above the end")
+	}
+	a.send(histMsg{mk: "u1", key: "u1", lines: ls}) // a page that starts elsewhere
+	if got := a.m(); got.vp.YOffset != got.lineAt[29] {
+		t.Fatalf("message 30 should still be at the top: row %d, it is at %d", got.vp.YOffset, got.lineAt[29])
+	}
+}
+
+// Somebody tags you: the list shows that message until it is seen, also after others wrote.
+func TestMentionStaysInTheListPreview(t *testing.T) {
+	a := newActionModel(t)
+	from := func(id int, text string, tag bool) newMsg {
+		return newMsg{key: "c7", title: "Nhóm dev", peer: &tg.InputPeerChannel{ChannelID: 7},
+			line: line{id: id, from: "Lan Anh", sender: "u8", text: text, mentioned: tag, at: time.Now()}}
+	}
+	a.send(from(70, "@khoi xem PR giúp", true))
+	a.send(from(71, "tiện thể ăn gì", false))
+	if v := ansi.Strip(a.m().View()); !strings.Contains(v, "Lan: @khoi xem PR giúp") || strings.Contains(v, "Lan: tiện thể ăn gì") {
+		t.Fatalf("the list should show the message that tags you:\n%s", v)
+	}
+	i := a.m().index("c7")
+	open := a.m()
+	open.mentionReadCmd(&open.chats[i])
+	a.set(open)
+	if v := ansi.Strip(a.m().View()); !strings.Contains(v, "Lan: tiện thể ăn gì") {
+		t.Fatalf("once seen, the newest message is back:\n%s", v)
+	}
+}

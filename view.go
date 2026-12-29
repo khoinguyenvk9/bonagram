@@ -567,7 +567,11 @@ func chatItem(c chat, sel bool, w int, now time.Time) []string {
 	}
 	lead := bar + strings.Repeat(" ", listPad-1)
 	r1 := lead + name + " " + tick + ink(cMuted, when)
-	r2 := lead + ink(cMuted, fit(c.last, max(cw-ansi.StringWidth(badge), 1))) + badge
+	last, col := c.last, cMuted
+	if c.mentions > 0 && c.tag != "" { // who tagged you and what they wrote, not whatever came after
+		last, col = c.tag, cAccent
+	}
+	r2 := lead + ink(col, fit(last, max(cw-ansi.StringWidth(badge), 1))) + badge
 	if c.typing != "" {
 		r2 = lead + ink(cAccent, fit(c.typing, max(cw-ansi.StringWidth(badge), 1))) + badge
 	}

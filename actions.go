@@ -108,6 +108,27 @@ func updatesIn(u tg.UpdatesClass) []tg.UpdateClass {
 	return nil
 }
 
+// reacted is rs once the user's reaction is e ("" = none): sendReaction replaces whatever they had given. rs
+// itself is not changed (it is put back when the request fails).
+func reacted(rs []reaction, e string) []reaction {
+	out, added := make([]reaction, 0, len(rs)+1), e == ""
+	for _, r := range rs {
+		if r.mine {
+			r.count, r.mine = r.count-1, false
+		}
+		if r.emoji == e {
+			r.count, r.mine, added = r.count+1, true, true
+		}
+		if r.count > 0 {
+			out = append(out, r)
+		}
+	}
+	if !added {
+		out = append(out, reaction{e, 1, true})
+	}
+	return out
+}
+
 // sendReaction puts emoji on a message; an empty emoji takes your reaction back. The server does not announce
 // the result of our own reaction as an update, so the new reactions are read out of its answer (ok=false when
 // it carried none).
