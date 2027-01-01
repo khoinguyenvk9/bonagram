@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -225,5 +228,97 @@ func TestDownloadProgressAndCancel(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(home, "Downloads", "big.zip*")); len(left) != 0 {
 		t.Fatalf("a cancelled download leaves nothing: %v", left)
+	}
+}
+
+// hugeWebP is a whole WebP picture of one colour: w x h pixels in 30 bytes.
+func hugeWebP(w, h int) []byte {
+	var bits uint64
+	var n uint
+	var data []byte
+	put := func(v, width int) {
+		bits |= uint64(v) << n
+		for n += uint(width); n >= 8; n -= 8 {
+			data, bits = append(data, byte(bits)), bits>>8
+		}
+	}
+	put(0x2f, 8) // VP8L: magic, size, alpha, version, then no transform, no colour cache, no meta codes
+	put(w-1, 14)
+	put(h-1, 14)
+	put(1, 1)
+	put(0, 3+3)
+	for range 5 { // five codes of one symbol each, which take no bits per pixel
+		put(1, 4)
+	}
+	put(0, 8)
+	size := func(n int) string { return string([]byte{byte(n), byte(n >> 8), 0, 0}) }
+	body := "WEBPVP8L" + size(len(data)) + string(data) + strings.Repeat("\x00", len(data)%2)
+	return []byte("RIFF" + size(len(body)) + body)
+}
+
+// A sticker is drawn as soon as its chat is open: one that claims a huge size must not be decoded.
+func TestHugePicturesAreNotDecoded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.webp")
+	write := func(w, h int) {
+		t.Helper()
+		if err := os.WriteFile(path, hugeWebP(w, h), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(8192, 8192)
+	if _, err := renderImage(path, 12, 6); err == nil || !strings.Contains(err.Error(), "quá lớn") {
+		t.Errorf("a preview: %v", err)
+	}
+	if _, err := renderViewerImage(path, 80, 24); err == nil || !strings.Contains(err.Error(), "quá lớn") {
+		t.Errorf("the viewer: %v", err)
+	}
+	write(512, 512)
+	if _, err := renderImage(path, 12, 6); err != nil {
+		t.Errorf("a normal sticker: %v", err)
+	}
+	d, _ := docOf(docMsg(1, "", "image/webp", stickerBytes+1, &tg.DocumentAttributeSticker{}))
+	homeIn(t)
+	if _, err := downloadSticker(context.Background(), tg.NewClient(&recorder{file: []byte("12345")}), d); err == nil {
+		t.Error("a sticker of several MB should not be fetched")
+	}
+}
+
+// A received file carries the mark browsers put on downloads, so the system checks it before it runs; a file of
+// the user's own that is taken for it (same name and size) stays as it was.
+func TestReceivedFilesAreMarked(t *testing.T) {
+	var mark func(path string) string
+	switch runtime.GOOS {
+	case "darwin":
+		mark = func(p string) string {
+			b, _ := exec.Command("/usr/bin/xattr", "-p", "com.apple.quarantine", p).Output()
+			return string(b)
+		}
+	case "windows":
+		mark = func(p string) string { b, _ := os.ReadFile(p + ":Zone.Identifier"); return string(b) }
+	default:
+		t.Skip("no such mark on this system")
+	}
+	dir := filepath.Join(homeIn(t), "Downloads")
+	old := revealFile
+	revealFile = func(string) error { return nil }
+	defer func() { revealFile = old }()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "own.sh"), []byte("54321"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"run.sh", "own.sh"} {
+		a := fileModel(t, docMsg(7+i, name, "application/x-sh", 5))
+		a.run(a.send(tea.KeyMsg{Type: tea.KeyEnter}))
+		if e := a.m().err; e != "" {
+			t.Fatalf("%s: %s", name, e)
+		}
+	}
+	if mark(filepath.Join(dir, "run.sh")) == "" {
+		t.Error("a received file has no mark")
+	}
+	if got := mark(filepath.Join(dir, "own.sh")); got != "" {
+		t.Errorf("the user's own file was marked: %q", got)
 	}
 }

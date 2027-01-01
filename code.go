@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf16"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -448,7 +449,23 @@ func clipboardWrite(text string) {
 	}
 }
 
+// copyable is s without the characters the screen leaves out (clean): control characters, bidi marks and
+// invisible ones, so that what is pasted, maybe into a shell, is what was read. Tabs stay, and so do the two
+// joiners, which emoji and some scripts need.
+func copyable(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t' || r == '\u200c' || r == '\u200d':
+			return r
+		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
+			return -1
+		}
+		return r
+	}, s)
+}
+
 func copyCmd(text, what string) tea.Cmd {
+	text = copyable(text)
 	return func() tea.Msg {
 		clipboard(text)
 		return toastMsg{fmt.Sprintf("Đã chép %s (%d dòng)", what, strings.Count(strings.TrimRight(text, "\n"), "\n")+1)}

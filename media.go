@@ -11,6 +11,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
+	"io"
 	"mime"
 	"os"
 	"os/exec"
@@ -316,8 +317,14 @@ func staticSticker(m *tg.Message) (*tg.Document, bool) {
 	return d, infoOf(d).kind == "sticker"
 }
 
+// stickerBytes is the largest sticker fetched, as that happens unasked; Telegram's own limit is 512 KB.
+const stickerBytes = 2 << 20
+
 // downloadSticker keeps a sticker in the cache folder (not in Downloads: it is only shown).
 func downloadSticker(ctx context.Context, api *tg.Client, d *tg.Document) (string, error) {
+	if d.Size > stickerBytes {
+		return "", fmt.Errorf("sticker quá lớn (%s)", humanSize(d.Size))
+	}
 	dir, err := cacheDir()
 	if err != nil {
 		return "", err
@@ -376,6 +383,7 @@ func downloadDoc(ctx context.Context, api *tg.Client, d *tg.Document, pr *xfer) 
 		to = filepath.Join(dir, fmt.Sprintf("v%d.ogg", d.ID))
 	}
 	loc := &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}
+	fresh := fileMissing(to) // one that is already there may be the user's own
 	path, err := fetchP(ctx, api, loc, to, pr)
 	if err != nil {
 		return "", err
@@ -383,6 +391,9 @@ func downloadDoc(ctx context.Context, api *tg.Client, d *tg.Document, pr *xfer) 
 	if st, err := os.Stat(path); err == nil && d.Size > 0 && st.Size() != d.Size {
 		os.Remove(path)
 		return "", fmt.Errorf("tệp tải về thiếu (%s / %s)", humanSize(st.Size()), humanSize(d.Size))
+	}
+	if fresh {
+		_ = markReceived(path) // best effort: not every disk can hold the mark
 	}
 	return path, nil
 }
@@ -446,12 +457,30 @@ type picture struct {
 	raw  string // iTerm2 or Sixel sequence painted over the blank rows (viewer only)
 }
 
-func loadImage(path string) (image.Image, error) {
+// How many pixels a picture may have. Pictures come from other people, and a file of 30 bytes can claim a size
+// that takes a gigabyte to decode.
+const (
+	viewPixels = 50_000_000 // opened by the user: a 48 MP phone photo fits, a larger one goes to the system app
+	autoPixels = 8_000_000  // drawn unasked, many at once: a sticker is 512x512, a photo at most 2560x2560
+)
+
+// loadImage reads the picture at path, unless the size it claims is over maxPixels.
+func loadImage(path string, maxPixels int) (image.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	c, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, err
+	}
+	if c.Width*c.Height > maxPixels {
+		return nil, fmt.Errorf("ảnh quá lớn (%d×%d)", c.Width, c.Height)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(f)
 	return img, err
 }
@@ -467,9 +496,9 @@ func fitCells(w, h, maxC, maxR int) (int, int) {
 	return c, r
 }
 
-// renderImage draws the image at path into at most maxC x maxR cells.
+// renderImage draws the image at path, a preview or a sticker, into at most maxC x maxR cells.
 func renderImage(path string, maxC, maxR int) (picture, error) {
-	img, err := loadImage(path)
+	img, err := loadImage(path, autoPixels)
 	if err != nil {
 		return picture{}, err
 	}
