@@ -446,8 +446,9 @@ set -g mouse on
   - **Linux, Windows:** `~/.config/bonagram/session.json` is not encrypted (mode `600`).
 - `~/.config/bonagram/env` holds the `api_hash`; the app creates it with mode `600`.
 - The app talks to Telegram's servers only and sends data nowhere else.
-- Names and text from Telegram are stripped of control characters before they are shown, so a sender cannot inject commands into your terminal.
-- Downloaded files are never run.
+- Names and text from Telegram are stripped of control characters before they are shown, so a sender cannot inject commands into your terminal. Text you copy loses them too, along with invisible characters, so what you paste is what you read.
+- Downloaded files are never run. They carry the mark browsers put on downloads (quarantine on macOS, Mark of the Web on Windows; Linux has none), so the system checks a program before its first run.
+- Pictures that claim a huge size (over 8 megapixels for stickers and previews, 50 in the viewer) are not decoded, because a tiny file could fill the memory.
 - `history.jsonl` and `history-keep.jsonl` (the [message journal](#message-journal)) hold the text of messages you received, unencrypted, with mode `600`. `BONAGRAM_KEEP=0` turns it off.
 
 ## 🆘 Troubleshooting

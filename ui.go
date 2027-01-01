@@ -2101,7 +2101,7 @@ func (m *model) zoomView(zoom int, dx, dy float64) tea.Cmd {
 	return func() tea.Msg {
 		if img == nil {
 			var err error
-			if img, err = loadImage(path); err != nil {
+			if img, err = loadImage(path, viewPixels); err != nil {
 				return zoomMsg{path: path, err: err}
 			}
 		}

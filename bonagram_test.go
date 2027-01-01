@@ -754,6 +754,11 @@ func TestCopyWholeMessageWithoutCode(t *testing.T) {
 	if got != "tin thường" {
 		t.Fatalf("copied %q", got)
 	}
+	// what the screen leaves out is not copied either; tabs and joined emoji are
+	copyCmd("ls\u200b \x1b[201~\u202eevil\r\n\tx 👨\u200d👩\u200d👧", "tin nhắn")()
+	if got != "ls [201~evil\n\tx 👨\u200d👩\u200d👧" {
+		t.Fatalf("copied %q", got)
+	}
 	if !strings.HasPrefix(osc52("hi"), "\x1b]52;c;aGk=") {
 		t.Fatalf("osc52: %q", osc52("hi"))
 	}

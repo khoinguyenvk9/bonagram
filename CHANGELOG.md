@@ -41,6 +41,10 @@ Tiếng Việt: [CHANGELOG.vi.md](CHANGELOG.vi.md)
 - `Ctrl+U` twice in a row clears the whole message box, also a text of several lines (`Ctrl+Z` brings it back).
 - When the app hangs for 2 seconds or more, it writes where it is stuck and how busy the machine is to `~/.config/bonagram/stall.log`, so the reason is not lost when it has to be quit.
 - macOS: the session file is encrypted with a key kept in the Keychain (`session.enc` replaces `session.json` at the first start; you stay signed in). A copy or backup of the config folder no longer opens the account. Older versions cannot read it: going back to one means signing in again.
+- Security: a sticker or picture of a few bytes that claims a huge size no longer fills the memory; it is not decoded.
+- Security: received files carry the mark browsers put on downloads, so macOS and Windows check a program before its first run. Files saved by older versions are not marked.
+- Security: copied text no longer contains control and invisible characters that the screen does not show.
+- Security: `brotli` and `klauspost/compress` updated for published vulnerabilities (in code the app does not use).
 
 ## v0.6.0
 

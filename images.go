@@ -107,7 +107,7 @@ func cropped(img image.Image, r image.Rectangle) image.Image {
 
 // renderViewerImage draws an image for the full-screen viewer with the best protocol the terminal has.
 func renderViewerImage(path string, maxC, maxR int) (picture, error) {
-	img, err := loadImage(path)
+	img, err := loadImage(path, viewPixels)
 	if err != nil {
 		return picture{}, err
 	}

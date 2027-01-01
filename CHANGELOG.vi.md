@@ -41,6 +41,10 @@ English: [CHANGELOG.md](CHANGELOG.md)
 - Bấm `Ctrl+U` hai lần liền là xoá hết ô soạn tin, kể cả tin nhiều dòng (`Ctrl+Z` để lấy lại).
 - Khi app bị treo từ 2 giây trở lên, nó ghi chỗ đang kẹt và tải của máy vào `~/.config/bonagram/stall.log`, để không mất dấu nguyên nhân khi phải thoát app.
 - macOS: file phiên đăng nhập được mã hoá bằng khoá cất trong Keychain (`session.enc` thay cho `session.json` ở lần mở đầu tiên; không phải đăng nhập lại). Bản chép hay bản sao lưu của thư mục cấu hình không còn mở được tài khoản. Bản cũ không đọc được file này: quay về bản cũ thì phải đăng nhập lại.
+- Bảo mật: sticker hoặc ảnh chỉ vài byte nhưng khai kích thước khổng lồ không còn làm đầy bộ nhớ; app không giải mã chúng.
+- Bảo mật: tệp nhận về mang dấu mà trình duyệt gắn cho tệp tải về, nên macOS và Windows kiểm tra chương trình trước lần chạy đầu. Tệp do bản cũ lưu thì không có dấu này.
+- Bảo mật: nội dung chép không còn chứa ký tự điều khiển và ký tự ẩn mà màn hình không hiện.
+- Bảo mật: nâng `brotli` và `klauspost/compress` để vá lỗ hổng đã công bố (nằm ở phần code app không dùng).
 
 ## v0.6.0
 

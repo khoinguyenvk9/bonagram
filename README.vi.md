@@ -444,8 +444,9 @@ set -g mouse on
   - **Linux, Windows:** `~/.config/bonagram/session.json` không được mã hoá (quyền `600`).
 - `~/.config/bonagram/env` chứa `api_hash`; app tạo file với quyền `600`.
 - App chỉ nói chuyện với server Telegram, không gửi dữ liệu đi nơi khác.
-- Tên và nội dung nhận từ Telegram được lọc ký tự điều khiển trước khi hiển thị, nên người gửi không chèn được lệnh vào terminal của bạn.
-- Tệp tải về không bao giờ được tự chạy.
+- Tên và nội dung nhận từ Telegram được lọc ký tự điều khiển trước khi hiển thị, nên người gửi không chèn được lệnh vào terminal của bạn. Nội dung bạn chép cũng được lọc như vậy, kèm các ký tự ẩn, nên dán ra đúng như những gì bạn đọc.
+- Tệp tải về không bao giờ được tự chạy. Chúng mang dấu mà trình duyệt gắn cho tệp tải về (quarantine trên macOS, Mark of the Web trên Windows; Linux không có), nên hệ thống kiểm tra chương trình trước lần chạy đầu.
+- Ảnh khai kích thước quá lớn (trên 8 megapixel với sticker và ảnh xem trước, 50 với trình xem ảnh) không được giải mã, vì một tệp tí hon cũng có thể làm đầy bộ nhớ.
 - `history.jsonl` và `history-keep.jsonl` ([nhật ký tin nhắn](#nhật-ký-tin-nhắn)) chứa nội dung tin bạn nhận, không mã hoá, quyền `600`. `BONAGRAM_KEEP=0` để tắt.
 
 ## 🆘 Xử lý sự cố
